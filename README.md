@@ -24,7 +24,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [audio-summary](audio-summary) | Create and publish narrated summaries of the current task or latest output (synthesis via generate-audio) |
 | [boulevard](boulevard) | Query Boulevard APIs, discover availability, book sandbox appointments, and compare or sync services/packages |
 | [browser-profile-sync](browser-profile-sync) | Merge Chromium bookmarks and mirror local cookie databases across Chrome, Brave, and Comet on macOS |
-| [browser-skill](browser-skill) | Drive the logged-in Chromium browser through the BrowserSkill `bsk` CLI (vendored from bsk; see its UPSTREAM.md) |
+| [browser-skill](browser-skill) | Drive the logged-in Chromium browser through the BrowserSkill `bsk` CLI or MCP server (vendored from bsk; see its UPSTREAM.md) |
 | [browserbase](browserbase) | Browserbase browser automation, Fetch/Search, remote auth contexts, UI QA, debugging, tracing, and platform workflows |
 | [bug-diagnosis](bug-diagnosis) | Diagnose bugs, flaky failures, and performance regressions to an evidence-backed cause without implicitly implementing a fix |
 | [candidate-bakeoff](candidate-bakeoff) | Give N candidates (including Claude vs Codex) one brief, judge them against a hidden rubric, and graft the best parts onto one base; blind-test skill or prompt variants |
