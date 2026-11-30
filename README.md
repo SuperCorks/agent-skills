@@ -67,6 +67,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [linear](linear) | Read and manage Linear issues and projects, discover workflow metadata, and draft or explicitly post comments with multi-account support |
 | [lovable-workflow](lovable-workflow) | Safely modify, validate, synchronize, and release Lovable-managed projects |
 | [marketing-psychology](marketing-psychology) | Apply buyer psychology and mental models to marketing, and check whether a persuasion tactic is honest (vendored from Corey Haines; see its UPSTREAM.md) |
+| [meta-ads](meta-ads) | Audit and fix Meta Pixel and Conversions API events, event blocking on health datasets, Lead Ads, optimization and campaign setup, and reporting (client notes stay in a git-ignored local file) |
 | [merge-conflict-resolution](merge-conflict-resolution) | Resolve active Git merge, rebase, or cherry-pick conflicts by preserving both sides' intended behavior |
 | [modern-web-guidance](modern-web-guidance) | Search and apply curated modern HTML, CSS, and client-side JS guidance with Baseline-aware fallbacks (vendored from Google Chrome; see its UPSTREAM.md) |
 | [my-voice](my-voice) | Draft in the user's writing voice and build or update a private local profile from sources they choose |

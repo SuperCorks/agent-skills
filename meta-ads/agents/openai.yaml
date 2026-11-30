@@ -1,0 +1,4 @@
+interface:
+  display_name: "Meta Ads"
+  short_description: "Audit and fix Meta Pixel, Conversions API, events, and campaign setup"
+  default_prompt: "Use $meta-ads to audit or explain this client's Meta ads measurement and setup."
