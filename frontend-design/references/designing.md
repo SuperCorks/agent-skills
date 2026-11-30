@@ -73,7 +73,7 @@ Return to the subject instead of selecting a different preset.
 - Use grid, flex, intrinsic sizing, or container queries rather than brittle viewport heights and arithmetic widths.
 - Make controls work through pointer and keyboard input. Prefer platform conventions to invented gestures.
 - Design realistic loading, empty, error, disabled, success, overflow, and long-content states.
-- Tie motion to orientation, feedback, continuity, or hierarchy; respect reduced motion and clean up animation resources.
+- Tie motion to orientation, feedback, continuity, or hierarchy; respect reduced motion and clean up animation resources. Apply the principles and techniques in [motion-and-feedback.md](motion-and-feedback.md).
 - Keep action names consistent across controls, dialogs, status messages, and notifications.
 
 ## Finish with bounded visual QA

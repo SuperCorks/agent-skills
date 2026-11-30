@@ -56,6 +56,17 @@ For material UI changes, use the task's design context and acceptance criteria. 
 - Interaction does not require hover, precise pointing, or an unexplained gesture.
 - Form fields use the correct `type`, `inputmode`, `autocomplete`, and `name`; paste is never blocked; errors appear inline at the field; and leaving unsaved input warns first.
 
+### Motion and feedback
+
+Apply when the change adds or alters motion, feedback, gestures, or response time, and for any motion or interaction audit. Details and tested defaults: [motion-and-feedback.md](motion-and-feedback.md).
+
+- Frequent actions respond within about 400 ms; slow work happens behind an immediate result, and no animation makes people wait.
+- Motion is scaled to frequency of use and is not stacked on a platform transition that already moves the same content.
+- A successful action gets one confirmation on the element that changed; it stays still on refresh, sync, undo, and failure.
+- State changes happen in place where possible; drags resist at their limits; overlays dim the background and finish leaving before the next one opens.
+- Each step shows only the choices it needs, and frequent targets are large and within reach.
+- Animations honour reduced motion read live and keep an equivalent non-motion signal.
+
 ### Responsive behavior
 
 - Content reflows without clipping, accidental horizontal scrolling, collision, or unreadable wrapping.
