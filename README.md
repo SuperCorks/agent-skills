@@ -30,6 +30,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [candidate-bakeoff](candidate-bakeoff) | Give N candidates (including Claude vs Codex) one brief, judge them against a hidden rubric, and graft the best parts onto one base; blind-test skill or prompt variants |
 | [change-explainer](change-explainer) | Create evidence-grounded HTML walkthroughs that teach how a bounded code change works |
 | [change-impact-audit](change-impact-audit) | Audit a code change's blast radius and test the assumptions that keep it safe |
+| [chrome-extensions](chrome-extensions) | Build Manifest V3 Chrome extensions and prepare Chrome Web Store listings (vendored from Google Chrome; see its UPSTREAM.md) |
 | [client-workspace-setup](client-workspace-setup) | Set up or audit a client workspace across the Mac, the remote host, T3 Code, Codex, Chrome, provider gateways, and Kernel |
 | [code-simplifier](code-simplifier) | Behavior-preserving refactor workflow for reducing complexity and improving readability |
 | [codebase-explorer](codebase-explorer) | Read-only architecture mapping and execution tracing for unfamiliar or complex codebases |
@@ -65,6 +66,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [lovable-workflow](lovable-workflow) | Safely modify, validate, synchronize, and release Lovable-managed projects |
 | [marketing-psychology](marketing-psychology) | Apply buyer psychology and mental models to marketing, and check whether a persuasion tactic is honest (vendored from Corey Haines; see its UPSTREAM.md) |
 | [merge-conflict-resolution](merge-conflict-resolution) | Resolve active Git merge, rebase, or cherry-pick conflicts by preserving both sides' intended behavior |
+| [modern-web-guidance](modern-web-guidance) | Search and apply curated modern HTML, CSS, and client-side JS guidance with Baseline-aware fallbacks (vendored from Google Chrome; see its UPSTREAM.md) |
 | [my-voice](my-voice) | Draft in the user's writing voice and build or update a private local profile from sources they choose |
 | [pastel](pastel) | Read Pastel canvases and comments, run feedback rounds with before/after screenshot reports for Kernel tasks, set comment statuses, and start new versions |
 | [posthog](posthog) | Analyze PostHog data and manage product tooling with multi-account support |
@@ -180,4 +182,4 @@ skill-name/
 
 MIT
 
-Some skills adapt or vendor third-party MIT-licensed material; each such skill has an `UPSTREAM.md`. Several review, planning, testing, and diagnosis rules are adapted from [cursor/plugins](https://github.com/cursor/plugins) (pstack © 2026 Lauren Tan; thermos and cursor-team-kit © 2026 Cursor) and [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (© 2026 DietrichGebert), all MIT. The marketing skills (`copywriting`, `copy-editing`, `cro`, `ai-seo`, `programmatic-seo`, `marketing-psychology`, `product-marketing`, `aso`) are vendored from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) (© 2025 Corey Haines, MIT).
+Some skills adapt or vendor third-party material (MIT, or Apache-2.0 for `modern-web-guidance` and `chrome-extensions`); each such skill has an `UPSTREAM.md`. Several review, planning, testing, and diagnosis rules are adapted from [cursor/plugins](https://github.com/cursor/plugins) (pstack © 2026 Lauren Tan; thermos and cursor-team-kit © 2026 Cursor) and [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (© 2026 DietrichGebert), all MIT. The marketing skills (`copywriting`, `copy-editing`, `cro`, `ai-seo`, `programmatic-seo`, `marketing-psychology`, `product-marketing`, `aso`) are vendored from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills) (© 2025 Corey Haines, MIT). `modern-web-guidance` and `chrome-extensions` are vendored from [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance) (Apache-2.0).
