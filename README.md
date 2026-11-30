@@ -53,6 +53,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [git-workflow-gates](git-workflow-gates) | Branch-state checks and post-documentation PR gate workflow for multi-repo workspaces |
 | [github-pr-formatting](github-pr-formatting) | Open clean PRs with short reviewer briefings and post correctly formatted comments/bodies |
 | [godaddy](godaddy) | Manage GoDaddy domains and DNS records with multi-account API credentials |
+| [google-ads](google-ads) | Audit and fix Google Ads conversion tracking, goals, campaign setup, and reporting, with read-only data access through the UI, Scripts Preview, or the API (client notes stay in a git-ignored local file) |
 | [google-workspace](google-workspace) | Operate Drive, Gmail, Calendar, Sheets, Docs, etc. via the `@googleworkspace/cli` (`gws`) npm package |
 | [graphify-context](graphify-context) | Use Graphify safely for architecture, dependency, call-flow, SQL, and other multi-hop codebase questions |
 | [gtm-manager](gtm-manager) | Manage Google Tag Manager containers, tags, triggers, and variables |

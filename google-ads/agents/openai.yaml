@@ -1,0 +1,4 @@
+interface:
+  display_name: "Google Ads"
+  short_description: "Audit and fix Google Ads conversion tracking, goals, and reporting"
+  default_prompt: "Use $google-ads to audit or explain this client's Google Ads conversion setup."
