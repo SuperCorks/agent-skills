@@ -46,7 +46,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [explainer-video](explainer-video) | Make a narrated, animated explainer MP4 of a system, codebase, product, or process with Remotion scenes timed to the narration (voice via generate-audio) |
 | [feature-dev](feature-dev) | Staged workflow for robust feature development from discovery through delivery |
 | [fireflies](fireflies) | Search Fireflies meetings and read or export transcripts, summaries, and action items using an API key |
-| [frontend-design](frontend-design) | Build and review accessible web interfaces that inherit existing design systems and page patterns, with exploration for new products or requested redesigns and tested motion and feedback rules (web and native) |
+| [frontend-design](frontend-design) | Build and review accessible web interfaces that inherit existing design systems and page patterns, with exploration for new products or requested redesigns, accent-color and composition rules, and tested motion and feedback rules (web and native) |
 | [full-send](full-send) | Take a change to a merged PR unattended: prove it, review it, file it, babysit it, and merge it from the latest base (adapted from tstack; see its UPSTREAM.md) |
 | [full-stop](full-stop) | Same as full-send, but stop with the PR ready for the user to merge (adapted from tstack; see its UPSTREAM.md) |
 | [generate-audio](generate-audio) | Turn text into spoken MP3 or WAV audio with local Voxtral TTS, falling back to Speechify |

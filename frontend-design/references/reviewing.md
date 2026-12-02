@@ -90,7 +90,8 @@ Apply when the change adds or alters motion, feedback, gestures, or response tim
 - Token usage matches semantic purpose and permitted scope across applicable states and themes. Verify aliases when necessary; equal current values do not justify substituting a border token for a surface token or a status token for an action token. Respect the project's token model and documented exceptions.
 - Equivalent components remain consistent across states.
 - Decoration clarifies rather than obscures content or interaction.
-- The result feels specific to the product rather than assembled from unrelated template defaults.
+- The accent color marks the primary action and the few elements meant to be seen first; accent-colored decoration or a second accent does not compete with it. Details: [color-and-composition.md](color-and-composition.md#review-checks).
+- The result feels specific to the product rather than assembled from unrelated template defaults (see [model defaults](designing.md#catch-model-defaults)).
 - Refinements preserve established identity unless redesign was in scope.
 
 ### Content and trust
