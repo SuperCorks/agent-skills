@@ -14,6 +14,7 @@ Create interfaces that are useful, specific to their subject, visually intention
 - **Explore** when the brief opens the visual direction, such as a new product or an explicitly requested redesign: read [references/designing.md](references/designing.md). Preserve any constraints the brief retains.
 - For planning, use the applicable mode to gather design context and define future verification. Read-only discovery for a plan is not a review deliverable; do not assign a pass/fail verdict to unimplemented UI.
 - Critique, accessibility check, UX audit, or review-only request: read [references/reviewing.md](references/reviewing.md) and keep the work read-only.
+- Choosing a palette or accent color, or composing a hero, campaign page, poster, cover, or social graphic: also read [references/color-and-composition.md](references/color-and-composition.md). In inherit mode only its accent-placement rule applies.
 - Motion, transitions, gestures, success feedback, perceived speed, or a motion/interaction audit: also read [references/motion-and-feedback.md](references/motion-and-feedback.md). It applies to native mobile UI as well as web.
 - For a system-wide foundations or design/code drift audit, use `design-system-audit` when available. Routine UI work needs only the relevant discovery below, not a full system audit.
 - Scale discovery to the change: a small edit needs its affected component and closest usage, not a fresh app inventory.

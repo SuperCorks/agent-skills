@@ -28,10 +28,10 @@ Before redesigning, record navigation, conversion or task paths, brand assets, t
 For choices the brief leaves open, define the following. Retained product rules supply the constrained choices; do not replace them to satisfy this exercise.
 
 1. **Concept:** one sentence connecting the visual idea to the product and audience.
-2. **Palette:** a small set of semantic roles with concrete values.
+2. **Palette:** a small set of semantic roles with concrete values, usually a quiet base pair and one accent, plus where the accent appears. See [color-and-composition.md](color-and-composition.md).
 3. **Typography:** families, roles, scale, weight, line-height, and intended measure.
 4. **Layout:** composition, alignment, density, and responsive collapse. Use a small ASCII wireframe when the spatial relationship is not obvious.
-5. **Signature:** one memorable element or interaction and why it belongs.
+5. **Signature:** one memorable element or interaction and why it belongs. On persuade and experience surfaces, the [composition moves](color-and-composition.md#composition-moves) are a source for it.
 6. **Restraint:** what stays quiet or is omitted.
 
 Ground new visual choices in this product. Retain established conventions even when other products also use them.
@@ -58,11 +58,12 @@ Ground new visual choices in this product. Retain established conventions even w
 Treat these as warning signs for newly introduced design choices, not bans on established product conventions:
 
 - a centered headline, short subhead, two buttons, and decorative gradient regardless of subject;
-- identical rounded cards for every content type;
+- identical rounded cards for every content type, including a row of three icon cards;
 - one font, radius, shadow, and spacing treatment applied without hierarchy;
-- all-caps eyebrows, numbering, arrows, pills, or monospace metadata that encode nothing;
-- purple-blue glow, warm-paper editorial styling, or black-and-acid accent without brand evidence;
-- repeated fade-and-slide entrances or hover motion on every element;
+- all-caps eyebrows, numbering, arrows on every button, pills above the headline, dot separators between words, or monospace metadata that encode nothing;
+- purple-blue glow or blurred glows behind the hero, cream or warm-paper editorial styling, or black-and-acid accent without brand evidence;
+- one italic word in the headline, Instrument Serif by habit, sparkle icons, pulsing "live" dots, colored left borders on cards or callouts, or dithering;
+- repeated fade-and-slide entrances, sections fading in on scroll, or hover motion on every element;
 - oversized type that wraps badly, clips, or pushes the primary action below the first viewport;
 - fake precision, testimonials, companies, or decorative dashboards with invented data.
 
