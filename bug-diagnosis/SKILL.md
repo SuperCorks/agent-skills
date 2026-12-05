@@ -37,7 +37,7 @@ Never expose secrets, credentials, tokens, private payloads, or unnecessary pers
 
 A root cause is established only when evidence connects the symptom to the earliest incorrect decision or state and a discriminating test rules out the main alternatives. A correlation, suspicious line, or failure disappearing after an unrelated restart is not sufficient.
 
-Label each claim about an outside system (a vendor API, a platform's billing or attribution rules, an account's configuration) as verified, with the doc page or live read that shows it, or inferred. Do not build a fix or a client explanation on an inferred claim while the system or its documentation is reachable.
+Label each claim about an outside system (a vendor API, a platform's billing or attribution rules, an account's configuration) as verified, with the doc page or live read that shows it, or inferred. Do not build a fix or a client explanation on an inferred claim while the system or its documentation is reachable. Before an explanation goes to a client, check it with `claim-audit` when it is installed.
 
 When the user asked only for diagnosis:
 

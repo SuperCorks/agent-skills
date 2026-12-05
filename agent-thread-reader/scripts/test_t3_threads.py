@@ -95,6 +95,9 @@ class T3ThreadsTest(unittest.TestCase):
 
     def test_v2_store_is_read_and_preferred_over_state_sqlite(self):
         v2 = self.make_v2_store(self.db.parent)
+        with closing(sqlite3.connect(self.db)) as v1:  # an older copy of the hidden child in state.sqlite
+            v1.execute("INSERT INTO projection_threads VALUES ('thread-sub', 'project-a', 'Reviewer child', '2026-12-02', '2026-12-03', NULL, NULL)")
+            v1.commit()
         rows = [json.loads(line) for line in self.run_reader("inventory").stdout.splitlines()]
         ids = [row["thread_id"] for row in rows if row["source"] == "t3-code"]
         self.assertEqual(ids.count("thread-a"), 1)
@@ -102,8 +105,11 @@ class T3ThreadsTest(unittest.TestCase):
         self.assertIn("thread-b", ids)
         self.assertNotIn("thread-sub", ids)
         self.assertNotIn("stale-only", ids)
-        with_children = self.run_reader("inventory", "--include-subagents", shell=False).stdout
-        self.assertIn("thread-sub", with_children)
+        with_children = self.run_reader("inventory", "--include-subagents").stdout
+        self.assertEqual(with_children.count('"thread_id": "thread-sub"'), 1)
+        self.assertNotIn("Reviewer child", self.run_reader("subjects", "--source", "t3-code", "--limit", "10").stdout)
+        self.assertIn("Reviewer child", self.run_reader("subjects", "--source", "t3-code", "--limit", "10", "--include-subagents").stdout)
+        self.run_reader("inventory", "--bogus", ok=False)
         record = json.loads(self.run_reader("resolve", "--link", self.link).stdout)
         self.assertEqual(record["db"], str(v2))
 
@@ -117,6 +123,9 @@ class T3ThreadsTest(unittest.TestCase):
         output = self.run_reader("show", "--link", link).stdout
         self.assertLess(output.index("user: Plan the release."), output.index("assistant: Release plan drafted."))
         self.assertNotIn("Partial stream", output)
+        latest = self.run_reader("show", "--link", link, "--limit", "1").stdout
+        self.assertIn("assistant: Release plan drafted.", latest)
+        self.assertNotIn("user: Plan the release.", latest)
         self.assertIn("orchestration_v2_projection_messages.payload_json", output)
 
     def test_link_resolves_claude_session_in_archived_thread(self):

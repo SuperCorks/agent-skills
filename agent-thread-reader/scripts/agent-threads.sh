@@ -7,8 +7,8 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 usage() {
   cat <<'EOF'
 Usage:
-  agent-threads.sh inventory
-  agent-threads.sh subjects [--source all|t3-code|codex|codex-cli|copilot-cli|copilot-chat|claude-code] [--limit N]
+  agent-threads.sh inventory [--include-subagents]
+  agent-threads.sh subjects [--source all|t3-code|codex|codex-cli|copilot-cli|copilot-chat|claude-code] [--limit N] [--include-subagents]
   agent-threads.sh resolve --link URL [--db STATE_SQLITE | --t3-home DIR]
   agent-threads.sh show --link URL [--db STATE_SQLITE | --t3-home DIR] [--limit N] [--include-reasoning]
   agent-threads.sh show --db STATE_SQLITE --thread THREAD_ID [--limit N] [--include-reasoning]
@@ -84,11 +84,19 @@ claude_subject_from_path() {
 }
 
 inventory() {
+  local t3_flags=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --include-subagents) t3_flags+=(--include-subagents); shift ;;
+      -h|--help) usage; exit 0 ;;
+      *) echo "unknown inventory option: $1" >&2; usage; exit 1 ;;
+    esac
+  done
   need jq
   need sqlite3
   need python3
 
-  python3 "$script_dir/t3-threads.py" inventory
+  python3 "$script_dir/t3-threads.py" inventory ${t3_flags[@]+"${t3_flags[@]}"}
 
   local codex_home="$home_dir/.codex"
   if [[ -f "$codex_home/session_index.jsonl" ]]; then
@@ -193,10 +201,12 @@ inventory() {
 subjects() {
   local source="all"
   local limit="5"
+  local t3_flags=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --source) source="${2:-}"; shift 2 ;;
       --limit) limit="${2:-}"; shift 2 ;;
+      --include-subagents) t3_flags+=(--include-subagents); shift ;;
       -h|--help) usage; exit 0 ;;
       *) echo "unknown subjects option: $1" >&2; usage; exit 1 ;;
     esac
@@ -204,18 +214,18 @@ subjects() {
 
   if [[ "$source" == "t3-code" ]]; then
     need python3
-    python3 "$script_dir/t3-threads.py" subjects --limit "$limit"
+    python3 "$script_dir/t3-threads.py" subjects --limit "$limit" ${t3_flags[@]+"${t3_flags[@]}"}
     return
   fi
 
   local tmp
   tmp="$(mktemp)"
   trap '[[ -n "${tmp:-}" ]] && rm -f "$tmp"' RETURN
-  inventory > "$tmp"
+  inventory ${t3_flags[@]+"${t3_flags[@]}"} > "$tmp"
 
   if [[ "$source" == "all" ]]; then
     need python3
-    python3 "$script_dir/t3-threads.py" subjects --limit "$limit"
+    python3 "$script_dir/t3-threads.py" subjects --limit "$limit" ${t3_flags[@]+"${t3_flags[@]}"}
   fi
 
   if [[ "$source" == "all" || "$source" == "codex" ]]; then

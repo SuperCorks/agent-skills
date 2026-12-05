@@ -36,7 +36,7 @@ Most users prefer option 1. After presenting the draft, ask: "What needs correct
 **If auto-drafting:**
 1. Read the codebase: README, landing pages, marketing copy, about pages, meta descriptions, package.json, any existing docs
 <!-- local-addition:start -->
-   Treat existing marketing copy and docs as unverified: take facts about what the product does from the code or the running product, and mark anything you could not confirm there for the user to check.
+   Treat existing marketing copy and docs as unverified: take facts about what the product does from the code or the running product, and mark anything you could not confirm there for the user to check (`claim-audit` does this when it is installed).
 <!-- local-addition:end -->
 2. Draft all sections based on what you find
 3. Present the draft and ask what needs correcting or is missing

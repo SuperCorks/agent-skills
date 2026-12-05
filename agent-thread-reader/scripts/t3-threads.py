@@ -88,8 +88,8 @@ def thread_rows(db, include_subagents=False, thread_id=None):
     if not has_table(db, "projection_threads"):
         return iter(())
     if thread_id:
-        return db.execute("SELECT * FROM projection_threads WHERE thread_id=?", (thread_id,))
-    return db.execute("SELECT * FROM projection_threads ORDER BY updated_at DESC, thread_id")
+        return db.execute("SELECT *, NULL AS relationship FROM projection_threads WHERE thread_id=?", (thread_id,))
+    return db.execute("SELECT *, NULL AS relationship FROM projection_threads ORDER BY updated_at DESC, thread_id")
 
 
 def open_database(path):
@@ -137,15 +137,19 @@ def thread_record(db, path, row):
 
 
 def inventory(args):
+    include_subagents = getattr(args, "include_subagents", False)
     seen = set()  # (state directory, thread id): databases() lists statev2 before state.sqlite
     for path in databases(args):
         try:
             with closing(open_database(path)) as db:
-                for row in thread_rows(db, getattr(args, "include_subagents", False)):
+                # Read sub-agent rows too, so an older state.sqlite copy of a hidden child cannot reappear.
+                for row in thread_rows(db, include_subagents=True):
                     key = (path.parent, row["thread_id"])
                     if key in seen:
                         continue
                     seen.add(key)
+                    if row["relationship"] == "subagent" and not include_subagents:
+                        continue
                     yield thread_record(db, path, row)
         except (OSError, sqlite3.Error) as error:
             print(f"could not read T3 database {path}: {error}", file=sys.stderr)
@@ -253,36 +257,30 @@ def show(args):
     with closing(open_database(path)) as db:
         placeholders = ",".join("?" for _ in roles)
         if is_v2(db):
-            rows = [
-                {
-                    "role": row["role"],
-                    "text": row["text"] or "",
-                    "attachments_json": row["attachments"],
-                    "attachments_hint": f"{V2_MESSAGES}.payload_json",
-                }
-                for row in db.execute(
-                    "SELECT role, json_extract(payload_json, '$.text') AS text, "
-                    "json_extract(payload_json, '$.attachments') AS attachments "
-                    f"FROM {V2_MESSAGES} WHERE thread_id=? AND streaming=0 AND role IN ({placeholders}) "
-                    "ORDER BY created_at, message_id",
-                    (record["thread_id"], *roles),
-                )
-            ]
+            source = (
+                "SELECT role, coalesce(json_extract(payload_json, '$.text'), '') AS text, "
+                "json_extract(payload_json, '$.attachments') AS attachments_json, created_at, message_id "
+                f"FROM {V2_MESSAGES} WHERE thread_id=? AND streaming=0 AND role IN ({placeholders})"
+            )
+            attachments_hint = f"{V2_MESSAGES}.payload_json"
         else:
-            rows = list(db.execute(
-                f"SELECT * FROM projection_thread_messages WHERE thread_id=? AND role IN ({placeholders}) ORDER BY created_at, message_id",
-                (record["thread_id"], *roles),
-            ))
-    if args.limit:
-        rows = rows[-args.limit:]
+            source = (
+                "SELECT role, text, attachments_json, created_at, message_id "
+                f"FROM projection_thread_messages WHERE thread_id=? AND role IN ({placeholders})"
+            )
+            attachments_hint = "projection_thread_messages.attachments_json"
+        params = [record["thread_id"], *roles]
+        if args.limit:
+            # Read only the newest rows, then restore chronological order.
+            rows = list(db.execute(f"{source} ORDER BY created_at DESC, message_id DESC LIMIT ?", (*params, args.limit)))[::-1]
+        else:
+            rows = list(db.execute(f"{source} ORDER BY created_at, message_id", params))
     print(f"Thread: {record['title']}\nLink: {record.get('deep_link', '(environment-id unavailable)')}\nDatabase: {path}\n")
-    for row in rows:
-        message = dict(row)
+    for message in rows:
         text = message["text"]
-        attachments = message.get("attachments_json")
+        attachments = message["attachments_json"]
         if attachments and attachments != "[]":
-            where = message.get("attachments_hint") or "projection_thread_messages.attachments_json"
-            text += f"\n[attachments; metadata in {where}]"
+            text += f"\n[attachments; metadata in {attachments_hint}]"
         print(f"{message['role']}: {text}\n")
 
 
