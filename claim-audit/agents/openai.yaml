@@ -1,0 +1,7 @@
+interface:
+  display_name: "Claim Audit"
+  short_description: "Verify every claim in a deliverable before it is shared or sent"
+  default_prompt: "Use $claim-audit to check every claim in this deliverable against its sources before it goes out."
+
+policy:
+  allow_implicit_invocation: true

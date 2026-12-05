@@ -107,6 +107,15 @@ a written guarantee policy, a certification, a citable study or dataset.
 A declined claim with an unlock path is an action item for the client;
 without one it's a dead end.
 
+<!-- local-addition:start -->
+For claims about what the product does (features, guarantees, defaults,
+what happens when a user does X), the source is the product itself: the
+code, the running app, or a feature record. Existing site or store copy is
+not a source, because it may already repeat an unsupported claim. Before
+handing over copy, run `claim-audit` when it is installed, or list each
+product claim with the file, screen, or record that proves it.
+<!-- local-addition:end -->
+
 ---
 
 ## Writing Style Rules
