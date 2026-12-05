@@ -1,6 +1,6 @@
 ---
 name: test-engineer
-description: Baseline-first testing and focused user-story journeys for correctness, regression safety, before/after claim verification, and evidence-backed coverage reporting, including the variants that usually escape (the user's own device and real data, staff tools, cold caches, release builds) and data, configuration, and translation releases.
+description: Baseline-first testing and focused user-story journeys for correctness, regression safety, before/after claim verification, and evidence-backed coverage reporting, including commonly missed variants (the user's own device and real data, staff tools, cold caches, release builds) and data, configuration, and translation releases.
 ---
 
 # Test Engineer
@@ -30,7 +30,7 @@ Writing or running a test never expands the user's requested scope: in any mode,
 
 ## Focused user-story testing
 
-For changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, or for a journey audit, read [references/user-story-testing.md](references/user-story-testing.md) before selecting coverage. Use it alongside the selected mode. Define the actor, actual entry point, state carried through the flow, and observable completion; execute the affected story continuously through its material boundaries. Include relevant interruption/recovery variants and verify the durable result when state changes. Separate page checks, seeded downstream tests, and mocked provider handoffs do not by themselves prove a complete journey.
+For changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, or for a journey audit, read [references/user-story-testing.md](references/user-story-testing.md) before selecting coverage. Use it alongside the selected mode. Define the actor, actual entry point, state carried through the flow, and observable completion; execute the affected story continuously through its material boundaries. Include the variants that match the change's failure risks (recovery, platforms, real data, staff tools, caches) and verify the durable result when state changes. Separate page checks, seeded downstream tests, and mocked provider handoffs do not by themselves prove a complete journey.
 
 Scale coverage to the changed behavior and known failure patterns. A narrow change needs its affected story and material variants; an extensive audit needs a coverage matrix across the requested surfaces. Documentation-only work does not need a browser journey.
 
@@ -40,7 +40,7 @@ Scale coverage to the changed behavior and known failure patterns. A narrow chan
    - Run the narrowest relevant existing checks before changing tests or code.
    - Record observed starting failures. Call a failure pre-existing only when a base revision, prior run, or other direct evidence proves that classification; a failure seen only in the current working tree has unknown provenance.
 2. Design behavior evidence:
-   - For user-facing work, map acceptance criteria to the focused stories above. Inspect existing assertions to identify which transitions are actually covered before adding tests.
+   - For work the user-story section above covers, map acceptance criteria to the focused stories above. Inspect existing assertions to identify which transitions are actually covered before adding tests.
    - Prefer observable behavior through a public API, command, UI boundary, or other stable seam over private implementation details.
    - Cover the acceptance path plus material edge, error, and state-transition cases.
    - Derive expected values independently from the implementation under test; do not reproduce the same algorithm in the assertion.
@@ -75,7 +75,7 @@ Scale coverage to the changed behavior and known failure patterns. A narrow chan
 ## Quality gate / halt conditions
 
 - Any unresolved failing relevant test is a blocker.
-- A check you could not run (blocked by the harness, an environment, a login, or a missing device) is unproven. Report it as not run, never as passed, and say what would run it.
+- A check you could not run (blocked by the harness, an environment, a missing device, or a login you could not complete after the available sign-in routes and a handoff to the user) is unproven. Report it as not run, never as passed, and say what would run it.
 - Skipped, flaky, or fallback-only coverage requires explicit rationale and its residual risk. Make a flaky reproduction deterministic before relying on it.
 - Do not claim coverage from assertions coupled to private structure or expected values computed by the same logic under test.
 - Do not weaken existing assertions unless the expected behavior changed.
