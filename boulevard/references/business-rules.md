@@ -15,9 +15,9 @@ Values the client manages in the dashboard come from Boulevard at runtime or bui
 
 ## When things are charged
 
-- Services are charged after the appointment, not when the booking is made. Copy and confirmation screens must not say the client was charged at booking.
+- By default, services are charged after the appointment, not when the booking is made. A location can require a full or partial deposit at booking (`FULL_DEPOSIT` and `PARTIAL_DEPOSIT` in the client schema); read the cart summary's `deposit` and `depositAmount` and base confirmation copy on what was actually charged: a deposit as a deposit, the rest as due at the appointment.
 - Packages are charged at online checkout, when they are bought.
-- When a flow depends on charge timing, cancellation fees, or deposits, confirm the location's actual settings rather than assuming defaults.
+- When a flow depends on charge timing, cancellation fees, or deposits, read them from the cart and location data rather than assuming defaults.
 
 ## Check the dashboard before saying a setting does not exist
 

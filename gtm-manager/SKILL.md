@@ -10,7 +10,7 @@ Programmatically manage Google Tag Manager via the Tag Manager API v2.
 ## Before you change anything
 
 1. **Confirm whose container it is.** A client's site can load containers owned by other vendors (an agency, a server-side tagging provider). Check the account and container names and who administers them before choosing where a change goes.
-2. **Default to read-only.** Creating, editing, or publishing tags changes what the client's analytics and ad platforms receive. Before any write, confirm with the user who signs off on tag changes for this client, and record the answer in the project's AGENTS.md so the next agent knows.
+2. **Default to read-only.** Creating, editing, or publishing tags changes what the client's analytics and ad platforms receive. A saved workspace change does nothing until a version is published to the environment; report which one you did. Before a write to a client's container, check the project's AGENTS.md for who signs off on tag changes; if it does not say, ask the user, then offer to record the answer there.
 3. **Check what already sends the data.** Before adding a tag, look for the same event coming from a platform integration (for example a store's built-in pixel or a server-side pipeline), so the change does not double-count.
 
 ## Setup

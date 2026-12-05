@@ -13,21 +13,28 @@ Whether a change reaches existing installs over the air depends on the runtime v
 - Anyone is about to say "this can go out as an OTA update", "no new binary needed", or "existing builds will get this".
 - Before publishing an EAS Update to a channel that existing store builds listen to.
 
-## 1. Compare the runtime version for every build profile
+## 1. Compare the change with the builds people actually have
 
-1. Read the project's `runtimeVersion` setting in `app.json` or `app.config.*` (for example `policy: "appVersion"` or `policy: "fingerprint"`) and the build profiles in `eas.json`.
-2. For each profile and platform the change ships to, resolve the runtime version on the base and on the change, with the environment that profile sets: its `env` block in `eas.json` and `EAS_BUILD_PROFILE`.
+1. Read the project's `runtimeVersion` setting in `app.json` or `app.config.*` (for example `policy: "appVersion"` or `policy: "fingerprint"`), the build profiles in `eas.json`, and which update branch each channel points to (`eas channel:list`).
+2. Find the binaries in the field: the latest store or TestFlight build per platform and profile (`eas build:list --platform <ios|android> --build-profile <profile>`), with its build ID and runtime version.
+3. Compare the native fingerprint of the change with each of those builds, using the profile's real environment (its `env` block and its EAS environment):
 
    ```bash
-   EAS_BUILD_PROFILE=production npx expo-updates runtimeversion:resolve --platform ios
-   EAS_BUILD_PROFILE=production npx expo-updates runtimeversion:resolve --platform android
+   eas fingerprint:compare --build-id <shipped-build-id> --environment <environment>
+   eas fingerprint:generate --build-profile <profile> --platform ios --json   # when you need the sources
    ```
 
-   With the fingerprint policy, also save `npx expo-updates fingerprint:generate --platform <platform>` on both sides and diff them to see which source changed the hash.
-3. **Same runtime version on base and change:** an EAS Update reaches existing builds of that profile. **Different:** existing builds will not receive the update; they need a new binary from that profile.
-4. Report a table: profile, platform, base runtime, new runtime, and "OTA reaches existing builds" yes or no. Never write "no new binary needed" without it.
+4. Resolve the change's runtime version the way the update will be published. `expo-updates` reads local `.env*` files but not `eas.json`'s `env` blocks or EAS environments, so run it inside the EAS environment and export any profile `env` values the app config reads (`eas update` does not read a build profile's `env` block either):
 
-When the runtime changes only because of a file that should not affect native code (for example a version string written into `eas.json`), prefer moving that value out of the hashed inputs over shipping new binaries, and say which choice you made.
+   ```bash
+   eas env:exec <environment> 'npx expo-updates runtimeversion:resolve --platform ios'
+   ```
+
+5. Decide per profile and platform:
+   - **Fingerprint unchanged and runtime equal to the shipped build's:** an EAS Update published to the branch that build's channel points to reaches it.
+   - **Fingerprint changed:** the native side changed. Existing binaries cannot run the new code safely, even when the runtime string is unchanged (the `appVersion` and manual policies do not change it on their own). Bump the runtime and ship new binaries for that profile.
+   - **Runtime changed but fingerprint unchanged** (for example a version string written into a hashed file): prefer moving that value out of the runtime inputs over shipping binaries, and say which you chose.
+6. Report a table: profile, platform, shipped build and its runtime, fingerprint changed yes or no, change runtime, channel → branch, and "OTA reaches existing builds" yes or no. Never write "no new binary needed" without it.
 
 ## 2. Build release configuration for native changes
 
@@ -40,8 +47,9 @@ Development clients hide failures. For native configuration, plugins, deep links
 
 Config plugins can add permissions, entitlements, and background modes by default. After adding or upgrading a package that ships a plugin:
 
-- run `npx expo prebuild --no-install` into a scratch copy (or a clean checkout) and diff `Info.plist`, entitlements, and `AndroidManifest.xml` against the base;
-- remove any permission or background mode the app does not use, through the plugin's options. App review rejects unused background modes and permissions.
+- compare `Info.plist`, entitlements, and the Android manifest with the base (`npx expo config --type introspect` shows them without a prebuild);
+- on Android, read the permissions of the step 2 release build (the merged manifest, or `aapt2 dump permissions` on the APK), because libraries declare permissions in their own manifests that merge only at build time;
+- remove any permission or background mode the app does not use, through the plugin's options or `android.blockedPermissions`. App review rejects unused background modes and permissions.
 
 ## Report
 
