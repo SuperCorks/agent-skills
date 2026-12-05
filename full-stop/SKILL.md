@@ -23,7 +23,7 @@ Use full-send's merge gate as the readiness check. Replace its merge, wrap-up, a
 
 Fetch the base and read the live PR: head, base, checks, reviews, and mergeability. Confirm it is open, not a draft, and not set to merge without the user. If someone else merged it, report that instead.
 
-- **Ready to merge:** the merge gate passes. Leave the PR open and unmerged.
+- **Ready to merge:** the merge gate passes. Leave the PR open and unmerged. If a prerequisite outside the grant must happen first (for example a production environment variable the change reads), say "ready to merge once" it is done and list it as required; do not stop to ask about it.
 - **Waiting for required approval:** only a required human approval remains. Confirm that this is the actual blocker.
 - **Blocked:** explain what prevents readiness, what you tried, and what is needed. Follow full-send's rules for asking the user.
 

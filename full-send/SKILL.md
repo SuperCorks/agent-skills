@@ -36,7 +36,7 @@ It covers only the tests this task needs. It does not cover anything under "The 
 
 ## Steps
 
-1. **Finish the change** the user asked for, starting from the latest base (see "Branch workflow"). First run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed. Otherwise read every linked message in full, the task record, earlier threads on the same work, and a freshly fetched checkout; keep a numbered list of the user's asks; and treat as "confirm before building" cases: building a design's sample value into real behavior, hiding, deleting, or rewriting most of a live data set, acting destructively outside the project, rewriting most of a live data set, and setting prices, charges, or notifications. Every ask ends built, or deferred or dropped with the user's answer; a deferred ask is filed or proposed as a follow-up under the Kernel preset. If you are on the default or integration branch, create a Conventional branch from the fetched base, in a new local worktree in projects where that applies. For a visible change, capture the "before" first (see "Reviewable PR"). In a Lovable-managed repo, see "Lovable repos".
+1. **Finish the change** the user asked for, starting from the latest base (see "Branch workflow"). First run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed. Otherwise read every linked message in full, the task record, earlier threads on the same work, and a freshly fetched checkout; keep a numbered list of the user's asks (the ask ledger); and treat as "confirm before building" cases: building a design's sample value into real behavior, hiding, deleting, or rewriting most of a live data set, acting destructively outside the project, and setting prices, charges, or notifications. Every ask ends built, or deferred or dropped with the user's answer; a deferred ask is filed or proposed as a follow-up under the Kernel preset. If you are on the default or integration branch, create a Conventional branch from the fetched base, in a new local worktree in projects where that applies. For a visible change, capture the "before" first (see "Reviewable PR"). In a Lovable-managed repo, see "Lovable repos".
 2. **Prove it.** Get proof for every change you made. See "Proof".
 3. **Review it.** Run `pre-pr-review` on every diff except documentation-only changes and configuration values with no build, environment, or runtime effect, and say in the report why you skipped it if you did. Never skip it for authentication, deletion, personal data, payments or pricing, migrations, or bulk data writes. When you run `pre-pr-review`, run it on the whole branch diff with the user's request as the intent, with the "Review trio" as its reviewers. Commit the fixes it accepts and prove the ones that change behavior. If it stops on a decision only the user can make, see "Asking the user". Also run `claim-audit`, when installed, on user-facing text the diff adds or changes.
 4. **File the PR** against the base with `github-pr-formatting`, or use the one that already exists for this branch. Update the branch from the latest base first. Open a real PR, not a draft, so review bots run. Make it easy to review, with the evidence in the PR itself (see "Reviewable PR"). Its Verification section says how you proved the change.
@@ -119,6 +119,7 @@ Full confidence means all of these are true on the latest commit:
 - Your proof covers every change in the diff.
 - The PR shows the evidence for the final diff (see "Reviewable PR"), or says why it cannot.
 - Step 3's review rule holds for the final diff: if later commits (CI fixes, conflict resolution) mean the diff is no longer exempt, run `pre-pr-review` now. If you ran it, it left no Act on finding open. If a later fix changed behavior beyond what a finding asked for, run one more pass first.
+- Every ask in the ledger is built, or the user has answered its question.
 - Required checks are green.
 - The reviewers this repo uses have finished on the head (see "Waiting"). Each finding is fixed, or dismissed with a written reason.
 - No human review still requests changes.
@@ -140,7 +141,7 @@ When a wake needs no action, end the turn without a message. Never post or say "
 
 ## Lovable repos
 
-In a repo that `lovable-workflow` applies to, follow that skill unless the project's instructions use PRs. Delivery is then a validated push to the connected branch, not a PR, so the push is the last point to review before the code reaches Lovable: run step 3's review on the local diff before pushing, with no skip beyond step 3's. Whether users see the change depends on publishing; report it as published only once publishing is confirmed. Do steps 1 to 3, then fetch and push as `lovable-workflow` describes, with no force-push and no history rewrite. If integrating the connected branch's new commits changed the outgoing diff, prove and review the changed parts again before pushing. That push takes the place of steps 4 to 6, so the report carries the evidence from "Reviewable PR". Publishing stays with the user; report it as the remaining step.
+In a repo that `lovable-workflow` applies to, follow that skill unless the project's instructions use PRs. Delivery is then a validated push to the connected branch, not a PR, so the push is the last point to review before the code reaches Lovable: run step 3's review on the local diff before pushing, with no skip beyond step 3's. Do steps 1 to 3, then fetch and push as `lovable-workflow` describes, with no force-push and no history rewrite. If integrating the connected branch's new commits changed the outgoing diff, prove and review the changed parts again before pushing. That push takes the place of steps 4 to 6, so the report carries the evidence from "Reviewable PR". Publishing stays with the user; report it as the remaining step.
 
 ## Kernel tasks
 
@@ -159,12 +160,12 @@ Ask right away, because you cannot continue alone:
 - Another PR makes this one obsolete.
 - The deploy after the merge failed.
 
-Ask together, once, before the step that would ship the decision (merging; the push in a Lovable repo; the handoff under `full-stop`). Until then, build, prove, review, and file everything that does not depend on the answers, and leave each open choice as the user specified it, or unbuilt, with your recommendation in the question. Never run an unconfirmed destructive or live-data action while you wait. While a question is open, turn off any auto-merge on the PR and keep it out of merge queues, so a green push cannot ship a partial answer.
+Ask together, once, before the step that would ship the decision (merging; the push in a Lovable repo; the handoff under `full-stop`). Until then, build, prove, review, and file everything that does not depend on the answers, and leave each open choice as the user specified it, or unbuilt, with your recommendation in the question. Never run an unconfirmed destructive or live-data action while you wait. From the moment a choice is pending, turn off any auto-merge on the PR and keep it out of merge queues, check again before each push, and keep it that way until the answer is built in, so a green push cannot ship a partial answer.
 
 - You would leave out part of what was asked (an ask in the ledger you will not build).
 - You would accept a review finding that changes behavior the user specified, or a convention users can see. A finding you reject is dismissed with its reason as usual.
 - The work hits a "confirm before building" case from the context sweep.
-- A step outside the grant is a prerequisite for the change to work once shipped, such as a new production environment variable it reads at startup. Ask before the first action that would need it: merging, or pushing to a branch that deploys.
+- A step outside the grant is a prerequisite for the change to work once shipped, such as a new production environment variable it reads at startup. Ask before the first action that would need it: merging, or pushing to a branch that deploys. When you will not take that action yourself (under `full-stop`, or a Lovable push that does not deploy), list it in the report as required instead of asking.
 
 Offer in the final report, as one yes-or-no question instead of a to-do list: steps outside the grant that the shipped change does not need and that you have the access to do, such as creating an alert or publishing a tag container. List steps you cannot do yourself as remaining actions for the user.
 
@@ -176,7 +177,7 @@ If no question tool is available, or the tool returns no answer, take the safe p
 
 ## Report
 
-- First line: "User-visible change:" and what users now see or can do, or "None: infrastructure for …" when nothing visible changed yet.
+- First line (after an unanswered question, if any): "User-visible change:" and what users now see or can do, or "None: infrastructure for …" when nothing visible changed yet.
 - The PR link, the merge commit, the worktree path if you made one, and the deploy status if there was one.
 - Asked but not built: each ask from the ledger that was deferred or dropped, with the reason and whether its follow-up was filed or proposed, and requests raised by others in linked messages that were left out of scope.
 - The end-of-run offer for optional steps outside the grant, if any.
