@@ -12,7 +12,7 @@ Two read-only reviewers examine one pinned diff through different lenses. You ar
 - The user asks for a pre-PR review, a double review, or to review and fix a branch until it is clean.
 - A change is nearly ready for a PR and the user wants findings applied, not just listed.
 
-Not for a single verdict (`pr-review-guidelines`), existing PR comments (`address-pr-comments`), or a whole-codebase audit (`codebase-simplification-audit`). A full run costs up to six high-effort reviewer runs, so keep it opt-in rather than part of every PR gate.
+Not for a single verdict (`pr-review-guidelines`), existing PR comments (`address-pr-comments`), or a whole-codebase audit (`codebase-simplification-audit`). A full run costs up to six high-effort reviewer runs, so keep it opt-in rather than part of every PR gate, except where `full-send` or `full-stop` requires it.
 
 ## Inputs expected
 

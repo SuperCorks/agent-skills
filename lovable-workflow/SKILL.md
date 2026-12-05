@@ -35,6 +35,7 @@ Use this workflow when the user identifies a project as Lovable-managed or the r
 - Use the package manager selected by the repository's lockfile and project instructions.
 - Run validation proportional to the change, favoring the repository's build, typecheck, lint, tests, and `git diff --check`. Report baseline failures separately from regressions caused by the change.
 - For requested implementation work, commit and push the completed, validated change to the connected branch by default unless the user excludes Git delivery or a safety or authorization constraint prevents it.
+- A push to the connected branch is the release. Before pushing a change to data handling, authentication, or personal data, offer an independent review with `pre-pr-review` on the local diff; `full-send` and `full-stop` run it without asking.
 - Immediately before pushing, fetch again and confirm that the push will not require rewriting remote history.
 
 ## Separate Sync From Release

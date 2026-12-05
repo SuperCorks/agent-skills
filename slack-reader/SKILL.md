@@ -9,7 +9,7 @@ Use the bundled Node.js scripts for read-only Slack access. Prefer a user OAuth 
 
 ## Choose a workflow
 
-- Read a permalink, its complete thread, and surrounding context: `scripts/read-message.js`
+- Read a permalink, its complete thread, and surrounding context: `scripts/read-message.js`. When a task links a Slack message, read it this way rather than as a single message: requests often continue, change, or get answered in the replies.
 - Discover channel, DM, and group-DM IDs: `scripts/list-conversations.js`
 - Read recent or date-bounded messages from one conversation: `scripts/conversation-history.js`
 - Search messages across a workspace: `scripts/search-messages.js`

@@ -24,6 +24,7 @@ description: Problem framing and decision-complete implementation planning befor
    - When unresolved intent or requirements would change the plan, use `requirements-interview` if available. Start from existing context, investigate factual questions, and ask only consequential human decisions; skip a separate interview for actionable requests.
    - Express acceptance criteria as falsifiable, observable outcomes rather than implementation claims.
 2. Discover the current system:
+   - Run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed (otherwise read the request's linked messages in full, the task record, earlier threads on the same work, and a freshly fetched checkout). Put its ask ledger and any "confirm before building" choices into the plan.
    - Map relevant entry points, ownership, conventions, dependencies, and impacted surfaces.
    - Inspect repository documentation, ADRs, prior plans, and nearby decisions before proposing a new pattern. Treat absent historical evidence as unknown rather than inventing rationale.
    - Keep the source and status of consequential claims visible: user decisions, observed behavior, documented or researched facts, and agent inferences are different evidence. Carry unresolved assumptions and deliberate deferrals into the plan with the consequence if wrong; current behavior alone does not establish desired behavior.

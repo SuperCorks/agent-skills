@@ -10,6 +10,7 @@ Find the narrowest cause supported by evidence. Diagnosis may produce a reproduc
 ## Establish the failure
 
 - Record the observed and expected final state, environment, inputs, and earliest known occurrence.
+- Before reproducing, read what is already known: the report's whole thread, the task record, earlier threads on the same issue, and how sibling projects handle the same thing (the [context sweep](../requirements-interview/references/context-sweep.md), when installed).
 - Reproduce the issue with the smallest realistic command or interaction available. A repro counts only when the broken state appears twice through the real entry point, with state reset between attempts; inspection may confirm the symptom but must not force it. If reproduction is intermittent, record frequency and conditions instead of treating one pass as proof.
 - Check the relevant baseline before attributing the failure to the current change.
 - If the failure appears only after a restart or upgrade, check stale persistent state (config, caches, lock files, serialized state) before code.

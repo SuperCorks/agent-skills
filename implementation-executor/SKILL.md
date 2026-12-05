@@ -20,6 +20,7 @@ description: Executes an approved implementation plan with focused changes and e
 
 1. Verify prerequisites:
    - Confirm plan approval, branch state, repository conventions, and the plan's independently verifiable units.
+   - Run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed (otherwise read the request's linked messages in full, the task record, earlier threads on the same work, and a freshly fetched checkout), so reference projects, existing components, and later decisions shape the work.
    - Copy these workflow steps and the plan's units into the todo list; keep any step you skip visible as `skip: <reason>`.
    - For UI work, use `frontend-design` to verify the plan's governing design sources, reference surfaces, reuse mapping, and observable design criteria. Fill missing context before editing. If the skill is unavailable, inspect the relevant docs, components, and existing pages directly; inherit their applicable system unless redesign is requested.
 2. Execute one unit at a time:

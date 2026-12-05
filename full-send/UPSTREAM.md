@@ -15,7 +15,7 @@ Upstream's skills were swapped for local ones:
 
 | tstack | Here |
 | --- | --- |
-| `sol-loop` (a GPT Sol reviewer in a loop) | `pre-pr-review` (at most three passes), run when the agent judges the diff warrants it, with a Claude Fable 5.2, GPT-6.2 Astra, and Gemini 4 Neon reviewer trio at `xhigh` in place of its session-model reviewers |
+| `sol-loop` (a GPT Sol reviewer in a loop) | `pre-pr-review` (at most three passes), run on every diff except documentation-only and inert configuration changes, with a Claude Fable 5.2, GPT-6.2 Astra, and Gemini 4 Neon reviewer trio at `xhigh` in place of its session-model reviewers |
 | `file-pr` | `github-pr-formatting` |
 | `babysit-pr` and its `pr-wait` script | `pr-babysit` (threads through `address-pr-comments`), with T3's `watch_pull_request` when it is available |
 | `leaving-pr-comments` | `github-pr-formatting` comment patterns and `my-voice` |
@@ -28,6 +28,7 @@ Local additions:
 - Waiting only for the reviewers a repo uses, and one bounded wait for bots that review without a check.
 - A branch workflow section: always work from the latest base, follow the update and merge workflow the repo documents, and squash-merge by default.
 - When `pre-pr-review` runs, the merge gate requires it to leave no open findings.
+- A context sweep and ask ledger before building, extra reasons to ask (scope cuts, review findings that override the spec, "confirm before building" cases), end-of-run offers for steps outside the grant, and report lines for the user-visible change, asks not built, and platforms verified.
 - Lovable-managed repos deliver by pushing to the connected branch, and publishing stays with the user.
 - Kernel presets: `yolo` actions run as they come up, and `ask` actions go into the report as proposals, except the In review move, which the request approves.
 - Merge-triggered deploys get a status check, and a failed deploy is a question for the user.
