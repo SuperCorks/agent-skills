@@ -1,10 +1,10 @@
 # Focused user-story testing
 
-Use this for user-facing behavior changes and journey audits. The unit of coverage is a person's completed outcome, including the transitions that connect features. Existing unit, integration, visual, and security checks remain useful; this method supplies evidence for the connected behavior they may not exercise.
+Use this for changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, and for journey audits. A change nobody calls a feature (an import, a sync, a setting, a translation) still changes what someone sees. The unit of coverage is a person's completed outcome, including the transitions that connect features. Existing unit, integration, visual, and security checks remain useful; this method supplies evidence for the connected behavior they may not exercise.
 
 ## Choose stories from evidence
 
-Start with the request, acceptance criteria, actual entry points, and relevant bug reports. When reports are available, group them by the failed transition or invariant, such as lost state after authentication, stale responses after an input changes, or customer data failing to reach staff. Deduplicate repeated reports. Treat related variants as hypotheses to test, not additional confirmed defects.
+Start with the request, acceptance criteria, actual entry points, and relevant bug reports. When the user or a client reported a problem on a specific record, link, order, or account, include that exact case: replay it read-only or on a clone, through to the screen where they use the result. Seeded data that does not have its shape does not prove the fix. When reports are available, group them by the failed transition or invariant, such as lost state after authentication, stale responses after an input changes, or customer data failing to reach staff. Deduplicate repeated reports. Treat related variants as hypotheses to test, not additional confirmed defects.
 
 For each affected story, record a compact row or equivalent notes:
 
@@ -50,7 +50,17 @@ Use the relevant cases, not a blanket Cartesian product:
 - **Recovery:** fail the actual operation → honest unsaved/error state → retry → durable success → refresh. Check that recovery preserves user input and does not duplicate a submission, payment, or save where duplication matters.
 - **Editing and availability:** change an earlier choice after reaching review; verify dependent options, quantities, pricing, and final payload are updated or clearly invalidated. Include valid → invalid/empty → valid when that is the risky transition.
 - **Multiple items and roles:** create distinct items, complete the combined flow, and verify each retains its identity and content downstream. Follow customer-created data into the staff view when that handoff is part of the story.
-- **Responsive interaction:** repeat material paths where controls or navigation differ by viewport or input method. Use the controls a user can actually see; forcing a click on a hidden desktop control does not prove mobile usability.
+- **Responsive interaction:** repeat material paths where controls or navigation differ by viewport or input method. Use the controls a user can actually see; forcing a click on a hidden desktop control does not prove mobile usability. Include the shortest common phone screen when controls are pinned or overlaid, and the longest translation at phone width when copy or languages change.
+- **The user's own device and every shipped client:** prove mobile or multi-client UI first on the platform the user actually uses (the project's AGENTS.md says which; otherwise both iOS and Android), then on each other client the change ships to (web, desktop, phone).
+- **Real data shape and volume:** when a feature depends on what the data looks like, run it against the user's real account (read-only or cloned) and the largest realistic dataset, not only a small seed. A feature built for one kind of record can be invisible to a user who has only another kind.
+- **Repeat and switch:** do the same action twice in a row, switch accounts, and sign out and back in. Check that forms reset, nothing leaks from the previous account, and the result appears on the next screen the user opens.
+- **User segments:** list the kinds of users who reach the screen (roles, plans, lifecycle stages) and confirm a new entry point exists for each one whose navigation differs.
+- **Staff and admin tools:** for data or settings the client's staff maintain after launch, run the story through their real tool (bulk import or CSV, bulk editor, theme or admin settings), including switching the feature off.
+- **Other readers of changed data:** after a migration, re-sync, bulk write, or import, open the other screens, reports, and syncs that read the same data.
+- **Caches:** measure and check the first visit after a deploy or idle period, not only warm runs, and confirm which events purge each cache (code releases, data edits, imports).
+- **Mixed items and tiers:** for pricing, discounts, and carts, combine every tier and a full-price item in one cart, and every design or product shape the price depends on.
+- **Release builds:** for native configuration, plugins, deep links, widgets, and notifications, test a release-configuration build, not only the development client, and tap every link a widget or notification opens.
+- **Interaction states:** repeat the action with a menu, panel, or dialog already open, and follow the flow past the confirmation toast to the screen where the user uses the result.
 
 ## Isolate and diagnose failures
 
