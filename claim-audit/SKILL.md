@@ -1,6 +1,6 @@
 ---
 name: claim-audit
-description: Check every factual claim in a deliverable before it leaves the agent, such as reports, briefs, decks, client drafts, marketing copy, video scripts, and investigation notes. Verifies each claim against a source opened in this session, re-derives numbers, separates what was seen from what was inferred, keeps corrected wording from coming back, and runs an independent fact-check before the first share of a report, brief, deck, copy, or script. Use before sending, sharing, attaching, or saving anything other people will read, or when asked to fact-check a document; not for plans (use plan-review) or code diffs (use pre-pr-review).
+description: Check every factual claim in a deliverable before it leaves the agent, such as reports, briefs, decks, client drafts, marketing copy, video scripts, and investigation notes. Verifies each claim against a source opened in this session, re-derives numbers, separates what was seen from what was inferred, keeps corrected wording from coming back, and runs an independent fact-check before the first share of a report, brief, deck, copy, or script. Use before sending, sharing, attaching, or saving anything other people will read, or when asked to fact-check a document; not for plans (use plan-review) or reviewing code (use pre-pr-review), though user-facing text a diff adds is in scope.
 ---
 
 # Claim Audit
