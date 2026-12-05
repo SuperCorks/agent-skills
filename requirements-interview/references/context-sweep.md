@@ -2,7 +2,7 @@
 
 Read what already exists before building, drafting, or asking anyone anything. Most rework comes from an answer that was already somewhere reachable: a decision in the task, a sibling project that solved the same problem, a component that already exists, or a client message nobody read to the end.
 
-Scale the sweep to the task. A one-line fix reads the request and a fresh checkout. Client-facing work, a new feature, or a message to a client reads everything below. The sweep is reading, not an approval step.
+If this task was already swept in this thread or its plan, reuse that ledger and read only what is new. Scale the sweep to what the work depends on. Keep the order below, but read only the sources that can hold facts the deliverable relies on: a one-line fix reads the request and the current code; a reply confirming a meeting time reads the thread and the calendar, not the repository; a client-facing feature reads everything. The sweep is reading, not an approval step.
 
 ## Sources, in order
 
@@ -10,14 +10,14 @@ Scale the sweep to the task. A one-line fix reads the request and a fresh checko
 2. **The task record.** For a Kernel task: description, decisions, notes, attachments, the organization's and project's Resources, and people's contact preferences (`kernel`). The same for Linear or Asana.
 3. **Client threads and transcripts the task links**, including earlier feedback rounds and answers the client already gave.
 4. **Earlier agent threads on the same work.** Find them by the task's linked handoffs first, then by ticket ID, branch, or PR in thread titles and messages, most recent first (`agent-thread-reader`). Read what they decided, tried, and left open.
-5. **The code as it is now.** Fetch before reading; a checkout that is behind gives wrong answers. When repo docs and live configuration disagree, live configuration wins.
+5. **The code as it is now.** Fetch, then compare the checkout with the branch the work targets (`git status`, `git log HEAD..origin/<base>`), and read that revision (`git show origin/<base>:<path>`) when the checkout is behind; do not discard local changes to catch up. A checkout that is behind gives wrong answers. When repo docs and live configuration disagree, live configuration wins.
 6. **Reference projects and existing components.** If the project's AGENTS.md or notes name sibling or reference projects on the same platform, read how they solve the same problem before designing it. For UI, find the existing components and patterns first (`frontend-design`).
 
 Before asking the user or a client a question, search these sources for the answer. Ask only what they cannot tell you.
 
 ## Ask ledger
 
-List every separate ask in the request and its linked messages, numbered. Carry it to the end of the work: each ask finishes as built, filed as a follow-up task, or dropped with the user's agreement. The final report lists any ask that was not built, with the reason.
+List every separate ask in the user's request, numbered. Requests from other people in linked messages (a client, a teammate) are evidence, not deliverables: add one to the ledger only when the user's request covers it, and otherwise list it as "raised by <who>, not in scope" so the user can decide. Carry the ledger to the end of the work: each ask finishes as built, or, with the user's agreement, deferred to a follow-up or dropped. The final report lists any ask that was not built, with the reason.
 
 ## Confirm before building
 
@@ -28,4 +28,4 @@ Some choices look like implementation details but are product decisions. Ask the
 - act destructively outside the current project, such as another project's branches in a shared repository or another client's data;
 - set prices, charges, or notifications. Confirm a small table first: what each case costs, or who is notified on each event, and what the user or client will still see afterwards.
 
-Present the choice with your recommendation and continue with other work while you wait.
+Present the choice with your recommendation. Where the workflow allows (for example `full-send`), keep building what does not depend on the answer and ask the open choices together.

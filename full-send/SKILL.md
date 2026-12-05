@@ -36,9 +36,9 @@ It covers only the tests this task needs. It does not cover anything under "The 
 
 ## Steps
 
-1. **Finish the change** the user asked for, starting from the latest base (see "Branch workflow"). First run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed (otherwise read every linked message in full, the task record, and earlier threads on the same work), and keep its ask ledger: every ask ends built, filed as a follow-up, or dropped with the user's answer. If you are on the default or integration branch, create a Conventional branch from the fetched base, in a new local worktree in projects where that applies. For a visible change, capture the "before" first (see "Reviewable PR"). In a Lovable-managed repo, see "Lovable repos".
+1. **Finish the change** the user asked for, starting from the latest base (see "Branch workflow"). First run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed. Otherwise read every linked message in full, the task record, earlier threads on the same work, and a freshly fetched checkout; keep a numbered list of the user's asks; and treat as "confirm before building" cases: building a design's sample value into real behavior, hiding or deleting most of a live data set, acting destructively outside the project, and setting prices, charges, or notifications. Every ask ends built, or deferred or dropped with the user's answer; a deferred ask is filed or proposed as a follow-up under the Kernel preset. If you are on the default or integration branch, create a Conventional branch from the fetched base, in a new local worktree in projects where that applies. For a visible change, capture the "before" first (see "Reviewable PR"). In a Lovable-managed repo, see "Lovable repos".
 2. **Prove it.** Get proof for every change you made. See "Proof".
-3. **Review it.** Run `pre-pr-review` on every diff except documentation-only changes and configuration values with no build, environment, or runtime effect, and say in the report why you skipped it if you did. Never skip it for authentication, deletion, personal data, payments or pricing, migrations, or bulk data writes. Copy changes also get `claim-audit` when it is installed. When you run it, run it on the whole branch diff with the user's request as the intent, with the "Review trio" as its reviewers. Commit the fixes it accepts and prove the ones that change behavior. If it stops on a decision only the user can make, see "Asking the user".
+3. **Review it.** Run `pre-pr-review` on every diff except documentation-only changes and configuration values with no build, environment, or runtime effect, and say in the report why you skipped it if you did. Never skip it for authentication, deletion, personal data, payments or pricing, migrations, or bulk data writes. When you run `pre-pr-review`, run it on the whole branch diff with the user's request as the intent, with the "Review trio" as its reviewers. Commit the fixes it accepts and prove the ones that change behavior. If it stops on a decision only the user can make, see "Asking the user". Also run `claim-audit`, when installed, on user-facing text the diff adds or changes.
 4. **File the PR** against the base with `github-pr-formatting`, or use the one that already exists for this branch. Update the branch from the latest base first. Open a real PR, not a draft, so review bots run. Make it easy to review, with the evidence in the PR itself (see "Reviewable PR"). Its Verification section says how you proved the change.
 5. **Babysit the PR** with `pr-babysit` in `drive` mode. It handles threads through `address-pr-comments`. Fix real findings and CI failures, and prove each fix before you push it. Write bot replies with `my-voice`, because they go out under the user's name. Keep the branch on the latest base.
 6. **Merge** when the merge gate passes.
@@ -118,7 +118,7 @@ Full confidence means all of these are true on the latest commit:
 
 - Your proof covers every change in the diff.
 - The PR shows the evidence for the final diff (see "Reviewable PR"), or says why it cannot.
-- If you ran `pre-pr-review`, it left no Act on finding open. If a later fix changed behavior beyond what a finding asked for, run one more pass first.
+- Step 3's review rule holds for the final diff: if later commits (CI fixes, conflict resolution) mean the diff is no longer exempt, run `pre-pr-review` now. If you ran it, it left no Act on finding open. If a later fix changed behavior beyond what a finding asked for, run one more pass first.
 - Required checks are green.
 - The reviewers this repo uses have finished on the head (see "Waiting"). Each finding is fixed, or dismissed with a written reason.
 - No human review still requests changes.
@@ -140,7 +140,7 @@ When a wake needs no action, end the turn without a message. Never post or say "
 
 ## Lovable repos
 
-In a repo that `lovable-workflow` applies to, follow that skill unless the project's instructions use PRs. Delivery is then a validated push to the connected branch, not a PR, so that push is the release: run step 3's review on the local diff before pushing, with no skip beyond step 3's. Do steps 1 to 3, then fetch and push as `lovable-workflow` describes, with no force-push and no history rewrite. That push takes the place of steps 4 to 6, so the report carries the evidence from "Reviewable PR". Publishing stays with the user; report it as the remaining step.
+In a repo that `lovable-workflow` applies to, follow that skill unless the project's instructions use PRs. Delivery is then a validated push to the connected branch, not a PR, so the push is the last point to review before the code reaches Lovable: run step 3's review on the local diff before pushing, with no skip beyond step 3's. Whether users see the change depends on publishing; report it as published only once publishing is confirmed. Do steps 1 to 3, then fetch and push as `lovable-workflow` describes, with no force-push and no history rewrite. That push takes the place of steps 4 to 6, so the report carries the evidence from "Reviewable PR". Publishing stays with the user; report it as the remaining step.
 
 ## Kernel tasks
 
@@ -157,16 +157,18 @@ Ask only when you cannot continue alone:
 - The next step is outside the grant, including a reply to a human reviewer. Include your draft and a link to the thread it belongs in.
 - The goal is ambiguous in a way that changes the result.
 - You would leave out part of what was asked (an ask in the ledger you will not build).
-- A review finding would change behavior the user specified, or a convention users can see. Keep the spec until the user answers.
+- You would accept a review finding that changes behavior the user specified, or a convention users can see. Keep the spec until the user answers; a finding you reject is dismissed with its reason as usual.
 - The work hits a "confirm before building" case from the context sweep.
+
+For the last three, do not stop at the first one: build, prove, review, and file everything that does not depend on the answer, keep the open choices in the default you recommend, and ask them together, once, before merging.
 - Another PR makes this one obsolete.
 - The deploy after the merge failed.
 
 Decide everything else yourself with sensible defaults, and list those decisions in the report.
 
-A failure on the base that you cannot fix in this PR is not a reason to stop, and not something to leave alone: list it in the report and propose a follow-up task for it.
+A failure on the base that you cannot fix in this PR, and that does not block a required check, is not a reason to stop and not something to leave alone: list it in the report and propose a follow-up task for it. If it keeps a required check red, the merge gate cannot pass: ask, as above.
 
-Steps outside the grant that you have the access to do, such as setting an environment variable, creating an alert, or publishing a tag container, are not questions mid-run. Collect them and offer them at the end, after the merge, as one question the user can answer yes or no to, instead of a to-do list.
+Steps outside the grant that the merged change does not need, such as creating an alert or publishing a tag container, are not questions mid-run: collect them and offer them in the final report, after the merge, as one yes-or-no question instead of a to-do list. A step outside the grant that the change needs to work safely once merged, such as a new production environment variable it reads at startup, is a prerequisite: ask before merging or pushing.
 
 If no question tool is available, or the tool returns no answer, take the safe path: leave the PR open and unmerged, and start your final message with the question.
 
@@ -174,7 +176,8 @@ If no question tool is available, or the tool returns no answer, take the safe p
 
 - First line: "User-visible change:" and what users now see or can do, or "None: infrastructure for …" when nothing visible changed yet.
 - The PR link, the merge commit, the worktree path if you made one, and the deploy status if there was one.
-- Asked but not built: each ask from the ledger that was filed or dropped, with the reason.
+- Asked but not built: each ask from the ledger that was deferred or dropped, with the reason.
+- The end-of-run offer for optional steps outside the grant, if any.
 - For mobile or multi-client UI, each shipped platform as verified or not verified.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
 - The reviews: `pre-pr-review` passes and verdict, or why you skipped it, the route each reviewer of the trio ran on, and bot findings fixed or dismissed with reasons.
