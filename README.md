@@ -72,6 +72,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [modern-web-guidance](modern-web-guidance) | Search and apply curated modern HTML, CSS, and client-side JS guidance with Baseline-aware fallbacks (vendored from Google Chrome; see its UPSTREAM.md) |
 | [my-voice](my-voice) | Draft in the user's writing voice and build or update a private local profile from sources they choose |
 | [pastel](pastel) | Read Pastel canvases and comments, run feedback rounds with before/after screenshot reports for Kernel tasks, set comment statuses, and start new versions |
+| [plan-review](plan-review) | Review a plan before implementation with four reviewers: alignment with the ask and its context, fact-check and assumptions, edge cases and docs impact, current best practices and UX |
 | [posthog](posthog) | Analyze PostHog data and manage product tooling with multi-account support |
 | [pr-babysit](pr-babysit) | Drive a PR to merge-ready: conflicts, review threads, and CI failures fixed one at a time, without force-pushing or merging |
 | [pr-review-guidelines](pr-review-guidelines) | Code review rubric focused on correctness, maintainability, consistency, and evidence-backed gates |

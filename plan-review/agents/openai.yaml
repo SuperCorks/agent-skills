@@ -1,0 +1,7 @@
+interface:
+  display_name: "Plan Review"
+  short_description: "Four-lens plan review: ask alignment, fact-check, edge cases and docs, best practices and UX"
+  default_prompt: "Use $plan-review to review this plan against the original ask and its context, fact-check it, cover edge cases and docs, and check current best practices and the user experience."
+
+policy:
+  allow_implicit_invocation: true

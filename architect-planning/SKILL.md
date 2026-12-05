@@ -60,6 +60,9 @@ description: Problem framing and decision-complete implementation planning befor
 - Step-by-step implementation plan.
 - Repo impact (repos and files).
 - Risks, one-way-door alternatives, and decision rationale, including accepted tradeoffs stated as "we accept X in exchange for Y" wherever a reader might mistake one for an oversight.
+- Sources: the original ask, the context inputs that shaped the plan, and the governing docs of each system it changes, linked.
+- Assumptions to validate: decisions not anchored in a fact or an explicit decision, each with how to validate it, the consequence if wrong, and the step it must be settled before.
+- Documentation changes: doc files and sections that change, new docs, and docs that become stale, next to the code changes.
 - Testing notes.
 - Rollback/migration notes.
 - Open questions (only if required).
@@ -67,5 +70,6 @@ description: Problem framing and decision-complete implementation planning befor
 ## Quality gate / halt conditions
 
 - Do not start implementation in this stage.
+- For a consequential plan, offer `plan-review` before implementation and run it when the user accepts.
 - Halt if acceptance criteria or scope boundaries are not explicit.
 - Do not call a plan decision-complete while caller contracts, durable state changes, or relevant retry/concurrency behavior remain implicit.
