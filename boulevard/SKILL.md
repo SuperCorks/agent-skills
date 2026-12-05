@@ -156,4 +156,5 @@ These remain useful for setup and environment comparison:
 ## Notes
 
 - Boulevard rate limits are real; prefer narrow filters and use task-oriented scripts before bulk raw queries.
+- For a site or app that sells or books Boulevard items (ID mapping, client-managed values, charge timing, dashboard-only settings), read [references/business-rules.md](references/business-rules.md) before designing or diagnosing it.
 - For destructive actions, always inspect the dry-run JSON artifact before re-running with `--confirm`.
