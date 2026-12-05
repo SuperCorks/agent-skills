@@ -61,7 +61,7 @@ When the UI can run:
 
 1. Inspect representative desktop and narrow/mobile widths.
 2. Exercise the primary interaction, keyboard path, and relevant state changes; check console output when available. Check layout stability during initial loading and relevant state transitions at both desktop and narrow/mobile widths.
-3. Compare the result with the governing design reference for hierarchy, alignment, spacing and grouping, density, overflow, contrast, and states. For existing products, use the [comparison procedure](references/existing-system.md#verify-consistency).
+3. Compare the result with the governing design reference for hierarchy, alignment, spacing and grouping, density, overflow, contrast, and states. For existing products, use the [comparison procedure](references/existing-system.md#verify-consistency). To say a build matches a design file, put screenshots of each design frame and the build side by side at each breakpoint the design defines, capture at device pixel ratio 2 and confirm images and icons stay sharp, and list every remaining difference, intentional ones included (real copy, accessibility fixes), as "differs in: …" instead of an unqualified "matches".
 4. Batch the fixes, then perform a focused confirmation pass. Repeat only for new failures or unresolved acceptance criteria; stop once the requested outcome and quality floor are met.
 
 If runtime verification is unavailable, use the strongest available evidence and name what remains unverified. For review work, use the verdict and blocker-first contract in [references/reviewing.md](references/reviewing.md).

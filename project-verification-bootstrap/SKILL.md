@@ -57,7 +57,7 @@ Add a feature index linked from `SKILL.md`, plus a small set of files for the mo
 
 State in the index that a skipped entry point is never reported as verified through a different path, and that an unreachable path is reported with the attempted command and the unmet precondition. Keep this map about verification entry points and outcomes, not an exhaustive product specification.
 
-Use [test-engineer's journey method](../test-engineer/references/user-story-testing.md) to include the important complete stories in that index or linked recipes, especially those crossing feature or role boundaries. Map each story to its actual entry, continuous actions, carried record/state, durable completion, and relevant recovery variants. Record simulated boundaries. Feature-by-feature checks alone must not be described as proof of the connected story; keep the initial map small and grounded in the discovered product.
+Use [test-engineer's journey method](../test-engineer/references/user-story-testing.md) to include the important complete stories in that index or linked recipes, especially those crossing feature or role boundaries. Map each story to its actual entry, continuous actions, carried record/state, durable completion, and the variants the method's "Select variants by the failure pattern" list matches to the story. Record simulated boundaries. Feature-by-feature checks alone must not be described as proof of the connected story; keep the initial map small and grounded in the discovered product.
 
 ## Prove the generated instructions
 

@@ -92,7 +92,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [skills-browser](skills-browser) | Find useful Agent Skills in curated public skill repositories for a user query |
 | [skills-installer](skills-installer) | Install, update, list, or remove skills and subagents with the installer CLI in non-interactive mode |
 | [slack-reader](slack-reader) | Read Slack messages by permalink URL, including thread replies and resolved user mentions |
-| [test-engineer](test-engineer) | Baseline-first testing workflow for correctness and regression safety |
+| [test-engineer](test-engineer) | Baseline-first testing and user-story journeys, including commonly missed variants (own device, real data, staff tools, cold caches, release builds) and data, config, and translation releases |
 | [travel-dashboard](travel-dashboard) | Plan trips and build or refresh installable private and companion travel dashboards |
 | [typesafe-ai](typesafe-ai) | Build AI-powered software with TypeSafe typed judgments, probabilities, and composable decision primitives |
 | [use-spark](use-spark) | Read Spark email, calendar, contacts, and team data through the `spark` CLI (vendored from Spark; see its UPSTREAM.md) |
