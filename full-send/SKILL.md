@@ -178,7 +178,7 @@ If no question tool is available, or the tool returns no answer, take the safe p
 - The PR link, the merge commit, the worktree path if you made one, and the deploy status if there was one.
 - Asked but not built: each ask from the ledger that was deferred or dropped, with the reason.
 - The end-of-run offer for optional steps outside the grant, if any.
-- For mobile or multi-client UI, each shipped platform as verified or not verified.
+- For a native app or UI shipped to more than one client, each shipped platform as verified or not verified.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
 - The reviews: `pre-pr-review` passes and verdict, or why you skipped it, the route each reviewer of the trio ran on, and bot findings fixed or dismissed with reasons.
 - Each decision you made for the user.

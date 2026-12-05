@@ -34,7 +34,7 @@ In T3 Code, call `unwatch_pull_request` before the handoff or a question if you 
 - First line: "User-visible change:" and what users will see or be able to do once merged, or "None: infrastructure for …".
 - The PR link, the final head, the worktree path if you made one, and the verdict: ready to merge, waiting for approval, or blocked.
 - Asked but not built: each ask from full-send's ledger that was filed or dropped, with the reason.
-- For mobile or multi-client UI, each shipped platform as verified or not verified.
+- For a native app or UI shipped to more than one client, each shipped platform as verified or not verified.
 - Steps outside the grant you could do, offered as one yes/no question.
 - Whether the PR is still open and unmerged, and any auto-merge or merge-queue change you made.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
