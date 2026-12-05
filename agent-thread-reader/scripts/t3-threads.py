@@ -62,6 +62,7 @@ def databases(args):
 
 V2_THREADS = "orchestration_v2_projection_threads"
 V2_MESSAGES = "orchestration_v2_projection_messages"
+V2_TURN_ITEMS = "orchestration_v2_projection_turn_items"
 V2_SUBAGENT = "coalesce(json_extract(payload_json, '$.lineage.relationshipToParent'), '') = 'subagent'"
 
 
@@ -207,9 +208,18 @@ def v2_session_mapping(db, thread_id):
     }
 
 
-def session_mapping(db, thread_id):
+def session_mapping(db, thread_id, path=None):
     if is_v2(db):
-        return v2_session_mapping(db, thread_id)
+        mapping = v2_session_mapping(db, thread_id)
+        legacy = path.with_name("state.sqlite") if path else None
+        if not mapping.get("native_session_id") and legacy and legacy.is_file():
+            # Threads older than the v2 store often keep their native session only in state.sqlite.
+            try:
+                with closing(open_database(legacy)) as old:
+                    mapping = session_mapping(old, thread_id) or mapping
+            except (OSError, sqlite3.Error):
+                pass
+        return mapping
     mapping = {}
     session = {}
     if has_table(db, "projection_thread_sessions"):
@@ -241,7 +251,7 @@ def session_mapping(db, thread_id):
 def resolve(args):
     path, record = find_thread(args)
     with closing(open_database(path)) as db:
-        record.update(session_mapping(db, record["thread_id"]))
+        record.update(session_mapping(db, record["thread_id"], path))
         table, extra = (V2_MESSAGES, " AND streaming=0") if is_v2(db) else ("projection_thread_messages", "")
         counts = {row["role"]: row["count"] for row in db.execute(
             f"SELECT role, COUNT(*) AS count FROM {table} WHERE thread_id=?{extra} GROUP BY role",
@@ -256,12 +266,22 @@ def show(args):
     roles = ("user", "assistant", "reasoning") if args.include_reasoning else ("user", "assistant")
     with closing(open_database(path)) as db:
         placeholders = ",".join("?" for _ in roles)
+        params = [record["thread_id"], *roles]
         if is_v2(db):
             source = (
                 "SELECT role, coalesce(json_extract(payload_json, '$.text'), '') AS text, "
                 "json_extract(payload_json, '$.attachments') AS attachments_json, created_at, message_id "
                 f"FROM {V2_MESSAGES} WHERE thread_id=? AND streaming=0 AND role IN ({placeholders})"
             )
+            if args.include_reasoning and has_table(db, V2_TURN_ITEMS):
+                # v2 keeps reasoning as turn items, not messages.
+                source = (
+                    f"SELECT * FROM ({source} UNION ALL "
+                    "SELECT 'reasoning', coalesce(json_extract(payload_json, '$.text'), ''), NULL, "
+                    "coalesce(json_extract(payload_json, '$.startedAt'), updated_at), turn_item_id "
+                    f"FROM {V2_TURN_ITEMS} WHERE thread_id=? AND type='reasoning')"
+                )
+                params.append(record["thread_id"])
             attachments_hint = f"{V2_MESSAGES}.payload_json"
         else:
             source = (
@@ -269,7 +289,6 @@ def show(args):
                 f"FROM projection_thread_messages WHERE thread_id=? AND role IN ({placeholders})"
             )
             attachments_hint = "projection_thread_messages.attachments_json"
-        params = [record["thread_id"], *roles]
         if args.limit:
             # Read only the newest rows, then restore chronological order.
             rows = list(db.execute(f"{source} ORDER BY created_at DESC, message_id DESC LIMIT ?", (*params, args.limit)))[::-1]

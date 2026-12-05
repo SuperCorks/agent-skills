@@ -1,6 +1,6 @@
 ---
 name: claim-audit
-description: Check every factual claim in a deliverable before it leaves the agent, such as reports, briefs, decks, client drafts, marketing copy, video scripts, and investigation notes. Verifies each claim against a source opened in this session, re-derives numbers, separates what was seen from what was inferred, keeps corrected wording from coming back, and runs an independent fact-check before a first client share. Use before sending, sharing, attaching, or saving anything other people will read, or when asked to fact-check a document; not for plans (use plan-review) or code diffs (use pre-pr-review).
+description: Check every factual claim in a deliverable before it leaves the agent, such as reports, briefs, decks, client drafts, marketing copy, video scripts, and investigation notes. Verifies each claim against a source opened in this session, re-derives numbers, separates what was seen from what was inferred, keeps corrected wording from coming back, and runs an independent fact-check before the first share of a report, brief, deck, copy, or script. Use before sending, sharing, attaching, or saving anything other people will read, or when asked to fact-check a document; not for plans (use plan-review) or code diffs (use pre-pr-review).
 ---
 
 # Claim Audit
@@ -36,7 +36,7 @@ Use the source that settles the claim, not the nearest one:
 - **Account and configuration state:** the live account, dashboard, or API. A doc saying "support must enable X" does not show whether X is enabled.
 - **Numbers:** re-derive each one. Write down the exact query, filter, date range, and denominator next to it. A number you cannot reproduce is not verified.
 - **Vendor capabilities:** the vendor's documentation page, opened and read, for the version or plan in use. A search snippet, a memory, or an old repo note is not a source.
-- **What people said or decided:** their own message, transcript, or task record. Quote it; do not paraphrase a decision into something stronger.
+- **What people said or decided:** their own message, transcript, or task record. Quote it; do not paraphrase a decision into something stronger. Facts the user gave you in the request count as sourced from the user: keep them, and flag one only when a source you opened contradicts it.
 
 Memory, earlier summaries, and sub-agent reports are leads, not sources. Re-check what they claim before relying on it.
 
@@ -59,7 +59,7 @@ For every question the deliverable asks its reader, search the sources first: th
 
 ## 5. Keep corrected wording from coming back
 
-When the user corrects the wording of a deliverable, record the correction in `locked-wording.md` beside the deliverable's working files, as the old wording, the new wording, and the date. For a narrated script, keep it in its own file, never as narration lines. Before every later version goes out, check it against `locked-wording.md`, including versions written in another thread.
+When the user corrects the wording of a deliverable, record the correction in `locked-wording.md` beside the deliverable's working files (for a deliverable without a folder, in the project's notes or task record), as the old wording, the new wording, and the date. For a narrated script, keep it in its own file, never as narration lines. Before every later version goes out, check it against `locked-wording.md`, including versions written in another thread.
 
 ## 6. Independent check before a first share
 
@@ -69,7 +69,7 @@ Give a fresh sub-agent on the thread's model only the deliverable and the source
 
 ## Output
 
-Keep a claims ledger beside the deliverable (for example `claims.md`), never inside a client copy:
+Keep a claims ledger beside the deliverable's working files (for example `claims.md`), never inside a client copy and never in a client repository's tracked files. For a deliverable without a working folder (a Slack reply, an email, a task note), keep the ledger in a scratch directory outside Git or summarize it in your reply to the user:
 
 | Claim | Label | Source (path, URL, query, or quote) | Action |
 | --- | --- | --- | --- |

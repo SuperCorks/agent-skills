@@ -69,6 +69,7 @@ class T3ThreadsTest(unittest.TestCase):
             CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
             CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, updated_at TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT);
             CREATE TABLE orchestration_v2_projection_messages (message_id TEXT, thread_id TEXT, role TEXT, streaming INTEGER, created_at TEXT, payload_json TEXT);
+            CREATE TABLE orchestration_v2_projection_turn_items (turn_item_id TEXT, thread_id TEXT, type TEXT, updated_at TEXT, payload_json TEXT);
             CREATE TABLE orchestration_v2_projection_provider_threads (provider_thread_id TEXT, thread_id TEXT, provider TEXT, provider_instance_id TEXT, last_run_ordinal INTEGER, updated_at TEXT, payload_json TEXT);
             INSERT INTO projection_threads VALUES ('stale-only', 'project-a', 'Legacy row T3 stopped updating', '2026-10-01', '2026-10-18', NULL, NULL);
             INSERT INTO projection_projects VALUES ('project-a', 'Example', '/workspace/example');
@@ -87,6 +88,8 @@ class T3ThreadsTest(unittest.TestCase):
             message("m1", "user", "Plan the release.", "2026-12-02", attachments=[{"id": "image-b"}]),
             message("m3", "assistant", "Partial stream", "2026-12-04", streaming=1),
         ])
+        db.execute("INSERT INTO orchestration_v2_projection_turn_items VALUES ('ti-1', 'thread-b', 'reasoning', '2026-12-02T12:00', ?)",
+                   (json.dumps({"text": "Thinking about the release.", "startedAt": "2026-12-02T12:00"}),))
         provider = {"driver": "codex", "nativeThreadRef": {"driver": "codex", "nativeId": "native-codex-b"}}
         db.execute("INSERT INTO orchestration_v2_projection_provider_threads VALUES ('pt-b', 'thread-b', 'codex', 'account-b', 2, '2026-12-04', ?)", (json.dumps(provider),))
         db.commit()
@@ -112,6 +115,7 @@ class T3ThreadsTest(unittest.TestCase):
         self.run_reader("inventory", "--bogus", ok=False)
         record = json.loads(self.run_reader("resolve", "--link", self.link).stdout)
         self.assertEqual(record["db"], str(v2))
+        self.assertEqual(record["native_session_id"], "native-claude-a")  # only state.sqlite maps this older thread
 
     def test_v2_messages_and_native_session(self):
         self.make_v2_store(self.db.parent)
@@ -123,6 +127,10 @@ class T3ThreadsTest(unittest.TestCase):
         output = self.run_reader("show", "--link", link).stdout
         self.assertLess(output.index("user: Plan the release."), output.index("assistant: Release plan drafted."))
         self.assertNotIn("Partial stream", output)
+        self.assertNotIn("Thinking about the release.", output)
+        with_reasoning = self.run_reader("show", "--link", link, "--include-reasoning").stdout
+        self.assertLess(with_reasoning.index("user: Plan the release."), with_reasoning.index("reasoning: Thinking about the release."))
+        self.assertLess(with_reasoning.index("reasoning: Thinking"), with_reasoning.index("assistant: Release plan drafted."))
         latest = self.run_reader("show", "--link", link, "--limit", "1").stdout
         self.assertIn("assistant: Release plan drafted.", latest)
         self.assertNotIn("user: Plan the release.", latest)

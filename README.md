@@ -31,7 +31,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [change-explainer](change-explainer) | Create evidence-grounded HTML walkthroughs that teach how a bounded code change works |
 | [change-impact-audit](change-impact-audit) | Audit a code change's blast radius and test the assumptions that keep it safe |
 | [chrome-extensions](chrome-extensions) | Build Manifest V3 Chrome extensions and prepare Chrome Web Store listings (vendored from Google Chrome; see its UPSTREAM.md) |
-| [claim-audit](claim-audit) | Check every claim in a report, draft, copy, or script against sources opened this session before it is shared, with an independent check for first client shares |
+| [claim-audit](claim-audit) | Check every claim in a report, draft, copy, or script against sources opened this session before it is shared, with an independent check before a first share |
 | [client-workspace-setup](client-workspace-setup) | Set up or audit a client workspace across the Mac, the remote host, T3 Code, Codex, Chrome, provider gateways, and Kernel |
 | [code-simplifier](code-simplifier) | Behavior-preserving refactor workflow for reducing complexity and improving readability |
 | [codebase-explorer](codebase-explorer) | Read-only architecture mapping and execution tracing for unfamiliar or complex codebases |

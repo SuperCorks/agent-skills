@@ -124,8 +124,10 @@ npx remotion render src/index.ts Video out/video.mp4 --crf=18 --concurrency=6
   frames with `ffmpeg -ss`.
 - **Scan the whole render for blank or frozen frames** before delivering or replacing a file behind a
   shared link: `ffmpeg -i out/video.mp4 -vf "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=0.003:d=2" -an -f null -`
-  reports black and frozen stretches; also check for white flashes by sampling frames at each scene
-  boundary. The contact sheets show stills near paragraph ends, so they miss gaps between them.
+  reports black and frozen stretches. Held scenes also register as frozen, so treat a freeze as a defect
+  only when it crosses a scene boundary or covers narration that describes motion. Check for white
+  flashes by sampling frames at each scene boundary. The contact sheets show stills near paragraph
+  ends, so they miss gaps between them.
 - **Delivery:** keep the MP4 out of Git, and put it where the user's instructions say documents for
   others belong. Keep the script, the video project, the clips in use and the screenshots, so the
   video can be edited and re-rendered later.
