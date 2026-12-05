@@ -20,6 +20,7 @@ description: Problem framing and decision-complete implementation planning befor
 ## Workflow
 
 1. Lock the problem and evidence of success:
+   - Run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed (otherwise read the request's linked messages in full, the task record, earlier threads on the same work, and a freshly fetched checkout). Put its ask ledger and any "confirm before building" choices into the plan.
    - Clarify the objective, constraints, and out-of-scope work.
    - When unresolved intent or requirements would change the plan, use `requirements-interview` if available. Start from existing context, investigate factual questions, and ask only consequential human decisions; skip a separate interview for actionable requests.
    - Express acceptance criteria as falsifiable, observable outcomes rather than implementation claims.

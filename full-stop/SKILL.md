@@ -23,7 +23,7 @@ Use full-send's merge gate as the readiness check. Replace its merge, wrap-up, a
 
 Fetch the base and read the live PR: head, base, checks, reviews, and mergeability. Confirm it is open, not a draft, and not set to merge without the user. If someone else merged it, report that instead.
 
-- **Ready to merge:** the merge gate passes. Leave the PR open and unmerged.
+- **Ready to merge:** the merge gate passes. Leave the PR open and unmerged. If a prerequisite outside the grant must happen first (for example a production environment variable the change reads), say "ready to merge once" it is done and list it as required; do not stop to ask about it.
 - **Waiting for required approval:** only a required human approval remains. Confirm that this is the actual blocker.
 - **Blocked:** explain what prevents readiness, what you tried, and what is needed. Follow full-send's rules for asking the user.
 
@@ -31,7 +31,11 @@ In T3 Code, call `unwatch_pull_request` before the handoff or a question if you 
 
 ## Handoff report
 
+- First line: "User-visible change:" and what users will see or be able to do once merged, or "None: infrastructure for …".
 - The PR link, the final head, the worktree path if you made one, and the verdict: ready to merge, waiting for approval, or blocked.
+- Asked but not built: each ask from full-send's ledger that was deferred or dropped, with the reason and whether its follow-up was filed or proposed, and requests raised by others left out of scope.
+- For a native app or UI shipped to more than one client, each shipped platform as verified or not verified.
+- Prerequisites outside the grant that must happen before merging (for example a production environment variable the change reads), marked as required, and optional steps you could do, offered as one yes/no question.
 - Whether the PR is still open and unmerged, and any auto-merge or merge-queue change you made.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
 - The reviews: `pre-pr-review` passes and verdict, or why you skipped it, the route each reviewer of the trio ran on, and bot findings fixed or dismissed with reasons.

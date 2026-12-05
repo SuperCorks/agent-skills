@@ -56,7 +56,7 @@ A reachable source turns `inferred` into `observed` or `executed`: check it inst
 
 ## 4. Answer before asking
 
-For every question the deliverable asks its reader, search the sources first: the request and every message it links (whole threads, not single messages), the task record and its notes, call transcripts, and the live account. Remove questions the sources already answer, and use the answer instead.
+For every question the deliverable asks its reader, search the sources first, following the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed: the request and every message it links (whole threads, not single messages), the task record and its notes, call transcripts, and the live account. Remove questions the sources already answer, and use the answer instead.
 
 ## 5. Keep corrected wording from coming back
 

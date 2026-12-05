@@ -1,6 +1,6 @@
 ---
 name: pre-pr-review
-description: Review a branch or PR diff with two independent reviewer sub-agents (correctness and code quality) on the session's own model, merge their findings with lead judgment, apply the accepted fixes, and re-review in fresh passes until clean or three passes. Use only when the user explicitly asks for a pre-PR review, a double or looped review, or to review and fix a diff until clean; not for a single read-only verdict (use pr-review-guidelines) or for working through comments already on a PR (use address-pr-comments).
+description: Review a branch or PR diff with two independent reviewer sub-agents (correctness and code quality) on the session's own model, merge their findings with lead judgment, apply the accepted fixes, and re-review in fresh passes until clean or three passes. Use when `full-send` or `full-stop` requires it, or when the user explicitly asks for a pre-PR review, a double or looped review, or to review and fix a diff until clean; not for a single read-only verdict (use pr-review-guidelines) or for working through comments already on a PR (use address-pr-comments).
 ---
 
 # Pre-PR Review
@@ -12,7 +12,7 @@ Two read-only reviewers examine one pinned diff through different lenses. You ar
 - The user asks for a pre-PR review, a double review, or to review and fix a branch until it is clean.
 - A change is nearly ready for a PR and the user wants findings applied, not just listed.
 
-Not for a single verdict (`pr-review-guidelines`), existing PR comments (`address-pr-comments`), or a whole-codebase audit (`codebase-simplification-audit`). A full run costs up to six high-effort reviewer runs, so keep it opt-in rather than part of every PR gate.
+Not for a single verdict (`pr-review-guidelines`), existing PR comments (`address-pr-comments`), or a whole-codebase audit (`codebase-simplification-audit`). A full run costs up to six high-effort reviewer runs, so keep it opt-in rather than part of every PR gate, except where `full-send` or `full-stop` requires it.
 
 ## Inputs expected
 

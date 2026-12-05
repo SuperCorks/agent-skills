@@ -24,6 +24,7 @@ For a diagnosis-only request, use `bug-diagnosis` and stop after evidence-backed
 ## Workflow
 
 1. Discovery and intent lock:
+   - Run the [context sweep](../requirements-interview/references/context-sweep.md) when it is installed (otherwise read the request's linked messages in full, the task record, earlier threads on the same work, and a freshly fetched checkout). Ask the user about any "confirm before building" choice it lists.
    - Restate the problem, constraints, and observable definition of done.
    - Ask clarifying questions only if they materially affect implementation.
    - Use `requirements-interview` when available for unresolved intent or requirements. Reuse existing context, distinguish observed behavior from intended behavior and inferred assumptions, and stop questioning once the next step is actionable. Carry consequential uncertainty into the plan without adding a new approval gate.
