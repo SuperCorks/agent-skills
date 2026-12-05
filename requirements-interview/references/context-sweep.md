@@ -17,7 +17,7 @@ Before asking the user or a client a question, search these sources for the answ
 
 ## Ask ledger
 
-List every separate ask in the user's request, numbered. Requests from other people in linked messages (a client, a teammate) are evidence, not deliverables: add one to the ledger only when the user's request covers it, and otherwise list it as "raised by <who>, not in scope" so the user can decide. Carry the ledger to the end of the work: each ask finishes as built, or, with the user's agreement, deferred to a follow-up or dropped. The final report lists any ask that was not built, with the reason.
+List every separate ask in the user's request, numbered. Requests from other people in linked messages (a client, a teammate) are evidence, not deliverables: add one to the ledger only when the user's request covers it, and otherwise list it as "raised by <who>, not in scope" in the plan or final report, so the user can decide. Carry the ledger to the end of the work: each ask finishes as built, or, with the user's agreement, deferred to a follow-up or dropped. The final report lists any ask that was not built, with the reason.
 
 ## Confirm before building
 
