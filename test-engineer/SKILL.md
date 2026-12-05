@@ -63,7 +63,7 @@ Scale coverage to the changed behavior and known failure patterns. A narrow chan
 
 - Mode used and baseline result.
 - Test strategy summary.
-- For user-story work: completed paths, boundary/recovery variants, evidence, and failed, blocked, skipped, or untested paths; distinguish real and simulated integrations.
+- For user-story work: completed paths, each selected variant with its status, evidence, and failed, blocked, skipped, or untested paths; distinguish real and simulated integrations.
 - Tests added/updated (files).
 - When configuration changed: each value, whether it is stored as a secret or plain, and the system it points at, with any value left unverified.
 - In TDD/regression mode, red-before-green evidence or the reason it was not practical.
@@ -75,7 +75,7 @@ Scale coverage to the changed behavior and known failure patterns. A narrow chan
 ## Quality gate / halt conditions
 
 - Any unresolved failing relevant test is a blocker.
-- A check you could not run (blocked by the harness, an environment, a missing device, or a login you could not complete after the available sign-in routes and a handoff to the user) is unproven. Report it as not run, never as passed, and say what would run it. The final gate is not `pass` while a selected check is unproven: list it as a blocker.
+- A check you could not run (blocked by the harness, an environment, a missing device, or a login you could not complete after the available sign-in routes and a handoff to the user) is unproven. Report it as not run, never as passed, and say what would run it. The final gate is not `pass` while a selected check is unproven: list it as a blocker, unless the calling workflow accepts it as reported (for example `full-send` accepts a platform other than the user's reported as not verified). A boundary simulated on purpose is reported as simulated, not as a blocker.
 - Skipped, flaky, or fallback-only coverage requires explicit rationale and its residual risk. Make a flaky reproduction deterministic before relying on it.
 - Do not claim coverage from assertions coupled to private structure or expected values computed by the same logic under test.
 - Do not weaken existing assertions unless the expected behavior changed.
