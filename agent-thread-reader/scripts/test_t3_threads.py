@@ -117,6 +117,17 @@ class T3ThreadsTest(unittest.TestCase):
         self.assertEqual(record["db"], str(v2))
         self.assertEqual(record["native_session_id"], "native-claude-a")  # only state.sqlite maps this older thread
 
+    def test_long_provider_native_thread_ids_are_accepted(self):
+        v2 = self.make_v2_store(self.db.parent)
+        child = "thread:delegated-task:command%3Amcp%3A" + "a" * 200
+        with closing(sqlite3.connect(v2)) as db:
+            db.execute("INSERT INTO orchestration_v2_projection_threads VALUES (?, 'project-a', 'Delegated child', '2026-12-02', '2026-12-03', NULL, NULL, ?)",
+                       (child, json.dumps({"lineage": {"relationshipToParent": "subagent"}})))
+            db.commit()
+        record = json.loads(self.run_reader("resolve", "--thread", child, "--db", str(v2)).stdout)
+        self.assertEqual(record["title"], "Delegated child")
+        self.run_reader("resolve", "--thread", "bad/id", "--db", str(v2), ok=False)
+
     def test_v2_messages_and_native_session(self):
         self.make_v2_store(self.db.parent)
         link = "t3cork://app/environment-a/thread-b"

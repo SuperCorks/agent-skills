@@ -20,6 +20,8 @@ from urllib.parse import unquote, urlsplit
 
 SCHEMES = {"t3cork", "t3cork-dev", "t3cork-preview"}
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+# Sub-agent and delegated threads use provider-native IDs with %-escapes, up to a few hundred characters.
+THREAD_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:%-]{0,511}\Z")
 
 
 def parse_link(link):
@@ -158,7 +160,7 @@ def inventory(args):
 
 def find_thread(args):
     env, thread_id = parse_link(args.link) if args.link else (None, args.thread)
-    if not thread_id or not IDENTIFIER.fullmatch(thread_id):
+    if not thread_id or not THREAD_ID.fullmatch(thread_id):
         raise ValueError("provide --link or a valid --thread ID")
     matches = []
     checked = []
@@ -209,17 +211,24 @@ def v2_session_mapping(db, thread_id):
 
 
 def session_mapping(db, thread_id, path=None):
-    if is_v2(db):
-        mapping = v2_session_mapping(db, thread_id)
-        legacy = path.with_name("state.sqlite") if path else None
-        if not mapping.get("native_session_id") and legacy and legacy.is_file():
-            # Threads older than the v2 store often keep their native session only in state.sqlite.
-            try:
-                with closing(open_database(legacy)) as old:
-                    mapping = session_mapping(old, thread_id) or mapping
-            except (OSError, sqlite3.Error):
-                pass
+    if not is_v2(db):
+        return v1_session_mapping(db, thread_id)
+    mapping = v2_session_mapping(db, thread_id)
+    if mapping.get("native_session_id"):
         return mapping
+    # Threads migrated from the v1 store keep their session rows in v1 tables, in this file or in state.sqlite.
+    legacy = v1_session_mapping(db, thread_id)
+    sibling = path.with_name("state.sqlite") if path else None
+    if not legacy.get("native_session_id") and sibling and sibling.is_file():
+        try:
+            with closing(open_database(sibling)) as old:
+                legacy = v1_session_mapping(old, thread_id)
+        except (OSError, sqlite3.Error):
+            pass
+    return legacy if legacy.get("native_session_id") else mapping
+
+
+def v1_session_mapping(db, thread_id):
     mapping = {}
     session = {}
     if has_table(db, "projection_thread_sessions"):

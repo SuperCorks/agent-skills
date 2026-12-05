@@ -87,7 +87,6 @@ Before writing, confirm the claims that a reader would act on, using reads only:
 - Do published artifact links still load? A `curl -sI` status is enough.
 - Does a "fixed" item match current state, when a single API read can tell you?
 - Does "what's next" or "in flight" match the live task list, open PRs, and threads from the last few days, rather than notes or an earlier report?
-- For a report a client or teammate will read, check its claims with `claim-audit` when it is installed.
 
 Report what you could not verify rather than implying it works.
 
@@ -122,6 +121,8 @@ Writing rules:
 - Keep customer and staff names when they carry the finding. Flag any link that is publicly
   readable so the user knows before forwarding it.
 - State plainly what a source could not tell you.
+
+Before handing over a report a client or teammate will read, check its claims with `claim-audit` when it is installed.
 
 ## 6. Link everything a reader would open
 
