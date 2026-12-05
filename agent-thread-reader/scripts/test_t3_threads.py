@@ -69,6 +69,8 @@ class T3ThreadsTest(unittest.TestCase):
             CREATE TABLE projection_projects (project_id TEXT, title TEXT, workspace_root TEXT);
             CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT, project_id TEXT, title TEXT, created_at TEXT, updated_at TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT);
             CREATE TABLE orchestration_v2_projection_messages (message_id TEXT, thread_id TEXT, role TEXT, streaming INTEGER, created_at TEXT, payload_json TEXT);
+            CREATE TABLE projection_thread_messages (message_id TEXT, thread_id TEXT, role TEXT, text TEXT, created_at TEXT, attachments_json TEXT);
+            CREATE TABLE orchestration_v2_legacy_imports (thread_id TEXT, transcript_imported_at TEXT);
             CREATE TABLE orchestration_v2_projection_turn_items (turn_item_id TEXT, thread_id TEXT, type TEXT, updated_at TEXT, payload_json TEXT);
             CREATE TABLE orchestration_v2_projection_provider_threads (provider_thread_id TEXT, thread_id TEXT, provider TEXT, provider_instance_id TEXT, last_run_ordinal INTEGER, updated_at TEXT, payload_json TEXT);
             INSERT INTO projection_threads VALUES ('stale-only', 'project-a', 'Legacy row T3 stopped updating', '2026-10-01', '2026-10-18', NULL, NULL);
@@ -81,13 +83,26 @@ class T3ThreadsTest(unittest.TestCase):
             ("thread-b", "Plan the release", "2026-12-02", "2026-12-04", top),
             ("thread-sub", "Reviewer child", "2026-12-02", "2026-12-03", sub),
         ])
-        def message(mid, role, text, created, streaming=0, attachments=()):
-            return (mid, "thread-b", role, streaming, created, json.dumps({"text": text, "attachments": list(attachments)}))
+        def message(mid, role, text, created, streaming=0, attachments=(), created_by=None):
+            payload = {"text": text, "attachments": list(attachments)}
+            if created_by:
+                payload["createdBy"] = created_by
+            return (mid, "thread-b", role, streaming, created, json.dumps(payload))
         db.executemany("INSERT INTO orchestration_v2_projection_messages VALUES (?, ?, ?, ?, ?, ?)", [
             message("m2", "assistant", "Release plan drafted.", "2026-12-03"),
             message("m1", "user", "Plan the release.", "2026-12-02", attachments=[{"id": "image-b"}]),
             message("m3", "assistant", "Partial stream", "2026-12-04", streaming=1),
+            message("m4", "user", "Delegated task finished.", "2026-12-03T06:00", created_by="agent"),
         ])
+        # thread-b was imported from v1: its legacy reasoning (and a not-yet-imported message) live only in projection_thread_messages.
+        db.execute("INSERT INTO orchestration_v2_legacy_imports VALUES ('thread-b', '2026-12-04')")
+        db.executemany("INSERT INTO projection_thread_messages VALUES (?, 'thread-b', ?, ?, ?, '[]')", [
+            ("m1", "user", "Plan the release.", "2026-12-02"),
+            ("l1", "reasoning", "Legacy reasoning.", "2026-12-02T06:00"),
+            ("l2", "assistant", "Legacy reply not yet imported.", "2026-12-03T03:00"),
+        ])
+        db.execute("INSERT INTO orchestration_v2_projection_threads VALUES ('thread-fork', 'project-a', 'Forked plan', '2026-12-05', '2026-12-05', NULL, NULL, ?)",
+                   (json.dumps({"lineage": {"relationshipToParent": "fork"}, "forkedFrom": {"type": "run", "threadId": "thread-b"}}),))
         db.execute("INSERT INTO orchestration_v2_projection_turn_items VALUES ('ti-1', 'thread-b', 'reasoning', '2026-12-02T12:00', ?)",
                    (json.dumps({"text": "Thinking about the release.", "startedAt": "2026-12-02T12:00"}),))
         provider = {"driver": "codex", "nativeThreadRef": {"driver": "codex", "nativeId": "native-codex-b"}}
@@ -134,16 +149,23 @@ class T3ThreadsTest(unittest.TestCase):
         record = json.loads(self.run_reader("resolve", "--link", link).stdout)
         self.assertEqual(record["native_session_id"], "native-codex-b")
         self.assertEqual(record["provider_instance_id"], "account-b")
-        self.assertEqual(record["message_counts_by_role"], {"assistant": 1, "user": 1})
+        self.assertEqual(record["message_counts_by_role"], {"assistant": 1, "user": 2})
         output = self.run_reader("show", "--link", link).stdout
         self.assertLess(output.index("user: Plan the release."), output.index("assistant: Release plan drafted."))
         self.assertNotIn("Partial stream", output)
         self.assertNotIn("Thinking about the release.", output)
+        self.assertIn("user (sent by agent): Delegated task finished.", output)
+        self.assertEqual(output.count("user: Plan the release."), 1)
+        self.assertIn("assistant: Legacy reply not yet imported.", output)
+        self.assertNotIn("Legacy reasoning.", output)
         with_reasoning = self.run_reader("show", "--link", link, "--include-reasoning").stdout
         self.assertLess(with_reasoning.index("user: Plan the release."), with_reasoning.index("reasoning: Thinking about the release."))
         self.assertLess(with_reasoning.index("reasoning: Thinking"), with_reasoning.index("assistant: Release plan drafted."))
+        self.assertIn("reasoning: Legacy reasoning.", with_reasoning)
+        fork = self.run_reader("show", "--link", "t3cork://app/environment-a/thread-fork").stdout
+        self.assertIn("Forked from thread thread-b", fork)
         latest = self.run_reader("show", "--link", link, "--limit", "1").stdout
-        self.assertIn("assistant: Release plan drafted.", latest)
+        self.assertIn("Delegated task finished.", latest)
         self.assertNotIn("user: Plan the release.", latest)
         self.assertIn("orchestration_v2_projection_messages.payload_json", output)
 

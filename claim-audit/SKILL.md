@@ -59,7 +59,7 @@ For every question the deliverable asks its reader, search the sources first: th
 
 ## 5. Keep corrected wording from coming back
 
-When the user corrects the wording of a deliverable, record the correction in `locked-wording.md` beside the deliverable's working files (for a deliverable without a folder, in the project's notes or task record), as the old wording, the new wording, and the date. For a narrated script, keep it in its own file, never as narration lines. Before every later version goes out, check it against `locked-wording.md`, including versions written in another thread.
+When the user corrects the wording of a deliverable, record the correction in `locked-wording.md` beside the deliverable's working files, as the old wording, the new wording, and the date. For a deliverable without a folder, use a file named for it (for example `locked-wording-<deliverable>.md`) in a private, untracked notes folder for the project, never a shared task record or a client repository's tracked files. For a narrated script, keep it in its own file, never as narration lines. Before every later version goes out, check it against `locked-wording.md`, including versions written in another thread.
 
 ## 6. Independent check before a first share
 

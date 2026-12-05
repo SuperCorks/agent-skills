@@ -122,7 +122,7 @@ Writing rules:
   readable so the user knows before forwarding it.
 - State plainly what a source could not tell you.
 
-Before handing over a report a client or teammate will read, check its claims with `claim-audit` when it is installed.
+Before handing over a report a client or teammate will read, check its claims with `claim-audit` when it is installed. Otherwise match every number, status, and claim in the final text to the source you read, and remove or qualify anything you cannot match.
 
 ## 6. Link everything a reader would open
 

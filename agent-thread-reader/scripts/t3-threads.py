@@ -65,26 +65,20 @@ def databases(args):
 V2_THREADS = "orchestration_v2_projection_threads"
 V2_MESSAGES = "orchestration_v2_projection_messages"
 V2_TURN_ITEMS = "orchestration_v2_projection_turn_items"
-V2_SUBAGENT = "coalesce(json_extract(payload_json, '$.lineage.relationshipToParent'), '') = 'subagent'"
 
 
 def is_v2(db):
     return has_table(db, V2_THREADS)
 
 
-def thread_rows(db, include_subagents=False, thread_id=None):
-    """Yield thread rows with the v1 column names, newest first."""
+def thread_rows(db, thread_id=None):
+    """Yield thread rows (sub-agent children included) with the v1 column names, newest first."""
     if is_v2(db):
-        where, params = [], []
-        if not include_subagents:
-            where.append(f"NOT ({V2_SUBAGENT})")
-        if thread_id:
-            where.append("thread_id = ?")
-            params.append(thread_id)
-        clause = f"WHERE {' AND '.join(where)}" if where else ""
+        clause, params = ("WHERE thread_id = ?", [thread_id]) if thread_id else ("", [])
         return db.execute(
             "SELECT thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, "
-            f"json_extract(payload_json, '$.lineage.relationshipToParent') AS relationship FROM {V2_THREADS} {clause} "
+            "json_extract(payload_json, '$.lineage.relationshipToParent') AS relationship, "
+            f"json_extract(payload_json, '$.forkedFrom') AS forked_from FROM {V2_THREADS} {clause} "
             "ORDER BY updated_at DESC, thread_id",
             params,
         )
@@ -130,6 +124,11 @@ def thread_record(db, path, row):
     }
     if thread.get("relationship"):
         record["relationship_to_parent"] = thread["relationship"]
+    if thread.get("forked_from"):
+        try:
+            record["forked_from"] = json.loads(thread["forked_from"])
+        except (ValueError, TypeError):
+            pass
     if env and IDENTIFIER.fullmatch(env) and IDENTIFIER.fullmatch(thread["thread_id"]):
         record["deep_link"] = f"t3cork://app/{env}/{thread['thread_id']}"
     if has_table(db, "projection_projects") and thread.get("project_id"):
@@ -146,7 +145,7 @@ def inventory(args):
         try:
             with closing(open_database(path)) as db:
                 # Read sub-agent rows too, so an older state.sqlite copy of a hidden child cannot reappear.
-                for row in thread_rows(db, include_subagents=True):
+                for row in thread_rows(db):
                     key = (path.parent, row["thread_id"])
                     if key in seen:
                         continue
@@ -172,7 +171,7 @@ def find_thread(args):
         if any(found.parent == path.parent for found, _ in matches):
             continue  # this state directory's v2 store already has the thread
         with closing(open_database(path)) as db:
-            row = next(iter(thread_rows(db, include_subagents=True, thread_id=thread_id)), None)
+            row = next(iter(thread_rows(db, thread_id=thread_id)), None)
             if row:
                 matches.append((path, thread_record(db, path, row)))
     if not matches:
@@ -277,11 +276,25 @@ def show(args):
         placeholders = ",".join("?" for _ in roles)
         params = [record["thread_id"], *roles]
         if is_v2(db):
+            # A user-role row created by an agent or a schedule is not the user speaking: label it.
             source = (
-                "SELECT role, coalesce(json_extract(payload_json, '$.text'), '') AS text, "
+                "SELECT CASE WHEN role = 'user' AND coalesce(json_extract(payload_json, '$.createdBy'), 'user') <> 'user' "
+                "THEN 'user (sent by ' || json_extract(payload_json, '$.createdBy') || ')' ELSE role END AS role, "
+                "coalesce(json_extract(payload_json, '$.text'), '') AS text, "
                 "json_extract(payload_json, '$.attachments') AS attachments_json, created_at, message_id "
                 f"FROM {V2_MESSAGES} WHERE thread_id=? AND streaming=0 AND role IN ({placeholders})"
             )
+            if has_table(db, "orchestration_v2_legacy_imports") and has_table(db, "projection_thread_messages") and db.execute(
+                "SELECT 1 FROM orchestration_v2_legacy_imports WHERE thread_id=?", (record["thread_id"],)
+            ).fetchone():
+                # Threads imported from v1 keep reasoning, and anything not yet imported, only in the v1 table.
+                source = (
+                    f"SELECT * FROM ({source} UNION ALL "
+                    "SELECT role, text, attachments_json, created_at, message_id FROM projection_thread_messages "
+                    f"WHERE thread_id=? AND role IN ({placeholders}) AND message_id NOT IN "
+                    f"(SELECT message_id FROM {V2_MESSAGES} WHERE thread_id=?))"
+                )
+                params += [record["thread_id"], *roles, record["thread_id"]]
             if args.include_reasoning and has_table(db, V2_TURN_ITEMS):
                 # v2 keeps reasoning as turn items, not messages.
                 source = (
@@ -303,7 +316,11 @@ def show(args):
             rows = list(db.execute(f"{source} ORDER BY created_at DESC, message_id DESC LIMIT ?", (*params, args.limit)))[::-1]
         else:
             rows = list(db.execute(f"{source} ORDER BY created_at, message_id", params))
-    print(f"Thread: {record['title']}\nLink: {record.get('deep_link', '(environment-id unavailable)')}\nDatabase: {path}\n")
+    print(f"Thread: {record['title']}\nLink: {record.get('deep_link', '(environment-id unavailable)')}\nDatabase: {path}")
+    parent = (record.get("forked_from") or {}).get("threadId")
+    if parent:
+        print(f"Forked from thread {parent}; messages from before the fork are in that thread (show --thread {parent}).")
+    print()
     for message in rows:
         text = message["text"]
         attachments = message["attachments_json"]
