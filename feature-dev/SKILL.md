@@ -32,7 +32,7 @@ For a diagnosis-only request, use `bug-diagnosis` and stop after evidence-backed
    - For UI work, use `frontend-design` to establish the governing design sources, comparable surfaces, reuse mapping, and observable design criteria before implementation. If unavailable, capture those facts directly from project docs, components, and relevant pages; preserve the existing system unless redesign is requested.
 3. Plan and approval gate:
    - Produce a concrete plan split into vertical units that each deliver and verify a coherent behavior, rather than separate layer-by-layer batches.
-   - For changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, define the affected complete stories using [test-engineer's journey method](../test-engineer/references/user-story-testing.md): actor, actual entry, carried state, completion, and the variants that match the change's failure risks (recovery, platforms, real data, staff tools, caches). Carry these into the validation plan.
+   - For changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, define the affected complete stories using [test-engineer's journey method](../test-engineer/references/user-story-testing.md): actor, actual entry, carried state, completion, and the variants that its "Select variants by the failure pattern" list matches to the change. Carry these into the validation plan.
    - Halt before coding if scope or requirements are ambiguous.
 4. Implement and verify by unit:
    - Apply the smallest complete vertical unit that matches the approved plan, then run its focused checks before continuing.

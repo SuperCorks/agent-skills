@@ -30,7 +30,7 @@ Writing or running a test never expands the user's requested scope: in any mode,
 
 ## Focused user-story testing
 
-For changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, or for a journey audit, read [references/user-story-testing.md](references/user-story-testing.md) before selecting coverage. Use it alongside the selected mode. Define the actor, actual entry point, state carried through the flow, and observable completion; execute the affected story continuously through its material boundaries. Include the variants that match the change's failure risks (recovery, platforms, real data, staff tools, caches) and verify the durable result when state changes. Separate page checks, seeded downstream tests, and mocked provider handoffs do not by themselves prove a complete journey.
+For changes a user or the client's staff will see or rely on, including data imports, re-syncs, configuration, translations, and quick fixes, or for a journey audit, read [references/user-story-testing.md](references/user-story-testing.md) before selecting coverage. Use it alongside the selected mode. Define the actor, actual entry point, state carried through the flow, and observable completion; execute the affected story continuously through its material boundaries. Include the variants that its "Select variants by the failure pattern" list matches to the change and verify the durable result when state changes. Separate page checks, seeded downstream tests, and mocked provider handoffs do not by themselves prove a complete journey.
 
 Scale coverage to the changed behavior and known failure patterns. A narrow change needs its affected story and material variants; an extensive audit needs a coverage matrix across the requested surfaces. Documentation-only work does not need a browser journey.
 
@@ -75,7 +75,7 @@ Scale coverage to the changed behavior and known failure patterns. A narrow chan
 ## Quality gate / halt conditions
 
 - Any unresolved failing relevant test is a blocker.
-- A check you could not run (blocked by the harness, an environment, a missing device, or a login you could not complete after the available sign-in routes and a handoff to the user) is unproven. Report it as not run, never as passed, and say what would run it.
+- A check you could not run (blocked by the harness, an environment, a missing device, or a login you could not complete after the available sign-in routes and a handoff to the user) is unproven. Report it as not run, never as passed, and say what would run it. The final gate is not `pass` while a selected check is unproven: list it as a blocker.
 - Skipped, flaky, or fallback-only coverage requires explicit rationale and its residual risk. Make a flaky reproduction deterministic before relying on it.
 - Do not claim coverage from assertions coupled to private structure or expected values computed by the same logic under test.
 - Do not weaken existing assertions unless the expected behavior changed.
