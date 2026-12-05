@@ -24,7 +24,8 @@ Read the deliverable and list every statement a reader could act on or repeat:
 - how a system, account, or integration behaves or is configured right now;
 - what a product, platform, or vendor can or cannot do;
 - what someone said, decided, asked for, or prefers;
-- history and causes ("this broke because", "the client already uses").
+- history and causes ("this broke because", "the client already uses");
+- consequences the reader will assume: when the deliverable reports a change or a current state, what that change starts or stops for the people and systems affected (an email flow that no longer sends, a page that moved, a sync that now skips records). An omitted consequence the reader would act on is a claim by silence.
 
 List positioning and opinion lines ("the simplest way to", "built for busy teams") separately. They are not facts to verify; the user confirms them.
 
@@ -51,7 +52,7 @@ Use the evidence labels `html-report-builder` uses for its pills:
 | `inferred` | Reasoned from evidence, not seen directly | Reword as a hypothesis ("likely", "we think, because…"), or move to the to-confirm list |
 | `unknown` | Not established | Remove it, or move it to the to-confirm list with what would settle it |
 
-A reachable source turns `inferred` into `observed` or `executed`: check it instead of hedging. Never state an `inferred` or `unknown` claim as fact.
+A reachable source turns `inferred` into `observed` or `executed`: check it instead of hedging. Never state an `inferred` or `unknown` claim as fact. Fix the deliverable itself: a caveat in your message to the user does not correct a claim that still stands in the text that goes out.
 
 ## 4. Answer before asking
 
