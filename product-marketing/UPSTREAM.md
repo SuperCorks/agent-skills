@@ -4,8 +4,10 @@ This skill is vendored from Corey Haines's `coreyhaines31/marketingskills`, fold
 commit `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` (2026-11-26, skill `metadata.version` 2.2.3):
 <https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/product-marketing>
 
-`SKILL.md` and `references/` are unmodified copies. Intentionally not copied: `evals/` (the upstream test
-prompts for the skill).
+`references/` is an unmodified copy. `SKILL.md` is unmodified except for one local addition: the note
+between the `<!-- local-addition:start -->` and `<!-- local-addition:end -->` markers under Step 2's
+auto-drafting item 1, which treats existing marketing copy as unverified.
+Intentionally not copied: `evals/` (the upstream test prompts for the skill).
 
 It belongs to a set vendored together: `copywriting`, `copy-editing`, `cro`, `ai-seo`,
 `programmatic-seo`, `marketing-psychology`, `product-marketing` and `aso`. These skills read a
@@ -17,7 +19,8 @@ upstream if they are needed.
 To refresh:
 
 1. Clone `coreyhaines31/marketingskills` into a scratch directory and note the new commit.
-2. Replace `SKILL.md` and `references/` with the upstream `skills/product-marketing/` copies, without `evals/`.
+2. Replace `SKILL.md` and `references/` with the upstream `skills/product-marketing/` copies, without `evals/`,
+   then paste the local-addition note back unchanged under Step 2's auto-drafting item 1.
 3. Check the diff for hidden text, commands, and anything that sends, publishes, or reads credentials.
 4. Update the commit, date, and version above.
 

@@ -36,6 +36,10 @@ audience-neutral narration unless asked otherwise: don't open by naming one view
   with narrow briefs (data in and storage; derived data; the engine or core logic; one real example
   traced through every step with verbatim excerpts and file paths; the UI tour and naming). Verify
   the claims you put on screen yourself.
+- **Audit the script before voicing.** Check every narrated or on-screen fact against the code, data,
+  or product, with `claim-audit` when it is installed. Wording the user corrected goes into
+  `locked-wording.md` beside `script.md` (never as `> ` lines, which get voiced); check every new
+  script version against it, including versions written in another thread.
 - **The script format** is the template's `script.md`:
   - `## N · Title (≈Ns)` starts a scene; `## N · Chapter K: Title` makes it a chapter.
   - `**On screen:**` describes the picture.
@@ -118,6 +122,10 @@ npx remotion render src/index.ts Video out/video.mp4 --crf=18 --concurrency=6
 - **Verify the file:** use `ffprobe` for the length, `volumedetect` for the audio level, and
   `silencedetect` on the first seconds to confirm the voice starts within a second. Then grab a few
   frames with `ffmpeg -ss`.
+- **Scan the whole render for blank or frozen frames** before delivering or replacing a file behind a
+  shared link: `ffmpeg -i out/video.mp4 -vf "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=0.003:d=2" -an -f null -`
+  reports black and frozen stretches; also check for white flashes by sampling frames at each scene
+  boundary. The contact sheets show stills near paragraph ends, so they miss gaps between them.
 - **Delivery:** keep the MP4 out of Git, and put it where the user's instructions say documents for
   others belong. Keep the script, the video project, the clips in use and the screenshots, so the
   video can be edited and re-rendered later.
