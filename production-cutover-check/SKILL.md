@@ -29,6 +29,7 @@ For each item, record its intended production target and the target you actually
 - A Sensitive or unreadable value is **unverified**, not assumed correct. If it isn't a real secret, convert it to a plain variable as part of the fix, so the next check can read it. Prove its target from live behaviour: follow the production sign-in redirect and read the host, store ID, and client ID; check which account a token's identity call returns; look at webhook delivery logs; send a test email and read the sender.
 - Watch for IDs and hostnames that belong to the test system, such as `*-test*`, `staging`, `sandbox`, `preview`, `localhost`, a test store's numeric ID, or test-mode key prefixes (for example `sk_test_`).
 - Check the reverse direction too: production data or webhooks flowing into a dev or test system.
+- Compare against what the project already recorded: earlier env exports, audits, and cutover notes. A value that changed since the last export, or one the export lists and production lacks, needs an explanation.
 
 ## 3. Check data stamped by the old target
 

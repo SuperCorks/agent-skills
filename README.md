@@ -45,6 +45,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [docs-maintainer](docs-maintainer) | Update user-facing documentation to match implemented behavior |
 | [domain-modeling](domain-modeling) | Clarify canonical domain vocabulary, concepts, invariants, and boundaries, with durable ADR updates when warranted |
 | [explainer-video](explainer-video) | Make a narrated, animated explainer MP4 of a system, codebase, product, or process with Remotion scenes timed to the narration (voice via generate-audio) |
+| [expo-eas-release](expo-eas-release) | Decide OTA update vs new binary for an Expo app from the computed runtime version per build profile, with release builds and plugin permission checks |
 | [feature-dev](feature-dev) | Staged workflow for robust feature development from discovery through delivery |
 | [fireflies](fireflies) | Search Fireflies meetings and read or export transcripts, summaries, and action items using an API key |
 | [frontend-design](frontend-design) | Build and review accessible web interfaces that inherit existing design systems and page patterns, with exploration for new products or requested redesigns, accent-color and composition rules, and tested motion and feedback rules (web and native) |
