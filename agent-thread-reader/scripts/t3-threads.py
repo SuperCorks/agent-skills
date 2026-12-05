@@ -32,7 +32,8 @@ def parse_link(link):
         or url.netloc.lower() != "app"
         or len(parts) != 2
         or parts[0] == "new"
-        or not all(IDENTIFIER.fullmatch(part) for part in parts)
+        or not IDENTIFIER.fullmatch(parts[0])
+        or not THREAD_ID.fullmatch(parts[1])
     ):
         raise ValueError("expected t3cork://app/<environment-id>/<thread-id> (an existing thread)")
     return parts

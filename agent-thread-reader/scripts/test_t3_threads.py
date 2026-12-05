@@ -142,6 +142,9 @@ class T3ThreadsTest(unittest.TestCase):
         record = json.loads(self.run_reader("resolve", "--thread", child, "--db", str(v2)).stdout)
         self.assertEqual(record["title"], "Delegated child")
         self.run_reader("resolve", "--thread", "bad/id", "--db", str(v2), ok=False)
+        from urllib.parse import quote
+        linked = json.loads(self.run_reader("resolve", "--link", "t3cork://app/environment-a/" + quote(child, safe="")).stdout)
+        self.assertEqual(linked["thread_id"], child)
 
     def test_v2_messages_and_native_session(self):
         self.make_v2_store(self.db.parent)
