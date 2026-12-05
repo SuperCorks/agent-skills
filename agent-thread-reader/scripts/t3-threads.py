@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Read T3 Code's local projections and resolve desktop thread deep links."""
+"""Read T3 Code's local projections and resolve desktop thread deep links.
+
+T3 keeps threads in `statev2.sqlite` (orchestration_v2_* tables) since mid-October 2026. Older stores
+only have `state.sqlite` (projection_* tables). Both are read; a thread present in several databases of
+one state directory is reported once, from the v2 store. statev2 also keeps a legacy `projection_threads`
+table that stopped updating, so v2 databases are always read through their orchestration_v2_* tables.
+"""
 
 import argparse
 from contextlib import closing
@@ -47,10 +53,43 @@ def databases(args):
     paths = []
     for base in bases:
         for state_dir in (base / "userdata", base / "dev", base):
-            path = (state_dir / "state.sqlite").resolve()
-            if path.is_file() and path not in paths:
-                paths.append(path)
+            for name in ("statev2.sqlite", "state.sqlite"):
+                path = (state_dir / name).resolve()
+                if path.is_file() and path not in paths:
+                    paths.append(path)
     return paths
+
+
+V2_THREADS = "orchestration_v2_projection_threads"
+V2_MESSAGES = "orchestration_v2_projection_messages"
+V2_SUBAGENT = "coalesce(json_extract(payload_json, '$.lineage.relationshipToParent'), '') = 'subagent'"
+
+
+def is_v2(db):
+    return has_table(db, V2_THREADS)
+
+
+def thread_rows(db, include_subagents=False, thread_id=None):
+    """Yield thread rows with the v1 column names, newest first."""
+    if is_v2(db):
+        where, params = [], []
+        if not include_subagents:
+            where.append(f"NOT ({V2_SUBAGENT})")
+        if thread_id:
+            where.append("thread_id = ?")
+            params.append(thread_id)
+        clause = f"WHERE {' AND '.join(where)}" if where else ""
+        return db.execute(
+            "SELECT thread_id, project_id, title, created_at, updated_at, archived_at, deleted_at, "
+            f"json_extract(payload_json, '$.lineage.relationshipToParent') AS relationship FROM {V2_THREADS} {clause} "
+            "ORDER BY updated_at DESC, thread_id",
+            params,
+        )
+    if not has_table(db, "projection_threads"):
+        return iter(())
+    if thread_id:
+        return db.execute("SELECT * FROM projection_threads WHERE thread_id=?", (thread_id,))
+    return db.execute("SELECT * FROM projection_threads ORDER BY updated_at DESC, thread_id")
 
 
 def open_database(path):
@@ -86,6 +125,8 @@ def thread_record(db, path, row):
         "deleted_at": thread.get("deleted_at"),
         "db": str(path),
     }
+    if thread.get("relationship"):
+        record["relationship_to_parent"] = thread["relationship"]
     if env and IDENTIFIER.fullmatch(env) and IDENTIFIER.fullmatch(thread["thread_id"]):
         record["deep_link"] = f"t3cork://app/{env}/{thread['thread_id']}"
     if has_table(db, "projection_projects") and thread.get("project_id"):
@@ -96,12 +137,15 @@ def thread_record(db, path, row):
 
 
 def inventory(args):
+    seen = set()  # (state directory, thread id): databases() lists statev2 before state.sqlite
     for path in databases(args):
         try:
             with closing(open_database(path)) as db:
-                if not has_table(db, "projection_threads"):
-                    continue
-                for row in db.execute("SELECT * FROM projection_threads ORDER BY updated_at DESC, thread_id"):
+                for row in thread_rows(db, getattr(args, "include_subagents", False)):
+                    key = (path.parent, row["thread_id"])
+                    if key in seen:
+                        continue
+                    seen.add(key)
                     yield thread_record(db, path, row)
         except (OSError, sqlite3.Error) as error:
             print(f"could not read T3 database {path}: {error}", file=sys.stderr)
@@ -118,10 +162,10 @@ def find_thread(args):
         actual_env = environment_id(path)
         if env and env != actual_env:
             continue
+        if any(found.parent == path.parent for found, _ in matches):
+            continue  # this state directory's v2 store already has the thread
         with closing(open_database(path)) as db:
-            if not has_table(db, "projection_threads"):
-                continue
-            row = db.execute("SELECT * FROM projection_threads WHERE thread_id=?", (thread_id,)).fetchone()
+            row = next(iter(thread_rows(db, include_subagents=True, thread_id=thread_id)), None)
             if row:
                 matches.append((path, thread_record(db, path, row)))
     if not matches:
@@ -137,7 +181,31 @@ def find_thread(args):
     return matches[0]
 
 
+def v2_session_mapping(db, thread_id):
+    if not has_table(db, "orchestration_v2_projection_provider_threads"):
+        return {}
+    row = db.execute(
+        "SELECT provider, provider_instance_id, payload_json FROM orchestration_v2_projection_provider_threads "
+        "WHERE thread_id=? ORDER BY last_run_ordinal DESC, updated_at DESC LIMIT 1",
+        (thread_id,),
+    ).fetchone()
+    if not row:
+        return {}
+    try:
+        payload = json.loads(row["payload_json"] or "{}")
+    except (ValueError, TypeError):
+        payload = {}
+    native = (payload.get("nativeThreadRef") or {}) if isinstance(payload, dict) else {}
+    return {
+        "provider_name": native.get("driver") or payload.get("driver") or row["provider"],
+        "provider_instance_id": row["provider_instance_id"],
+        "native_session_id": native.get("nativeId"),
+    }
+
+
 def session_mapping(db, thread_id):
+    if is_v2(db):
+        return v2_session_mapping(db, thread_id)
     mapping = {}
     session = {}
     if has_table(db, "projection_thread_sessions"):
@@ -170,8 +238,9 @@ def resolve(args):
     path, record = find_thread(args)
     with closing(open_database(path)) as db:
         record.update(session_mapping(db, record["thread_id"]))
+        table, extra = (V2_MESSAGES, " AND streaming=0") if is_v2(db) else ("projection_thread_messages", "")
         counts = {row["role"]: row["count"] for row in db.execute(
-            "SELECT role, COUNT(*) AS count FROM projection_thread_messages WHERE thread_id=? GROUP BY role",
+            f"SELECT role, COUNT(*) AS count FROM {table} WHERE thread_id=?{extra} GROUP BY role",
             (record["thread_id"],),
         )}
         record.update(message_count=sum(counts.values()), message_counts_by_role=counts)
@@ -183,10 +252,27 @@ def show(args):
     roles = ("user", "assistant", "reasoning") if args.include_reasoning else ("user", "assistant")
     with closing(open_database(path)) as db:
         placeholders = ",".join("?" for _ in roles)
-        rows = list(db.execute(
-            f"SELECT * FROM projection_thread_messages WHERE thread_id=? AND role IN ({placeholders}) ORDER BY created_at, message_id",
-            (record["thread_id"], *roles),
-        ))
+        if is_v2(db):
+            rows = [
+                {
+                    "role": row["role"],
+                    "text": row["text"] or "",
+                    "attachments_json": row["attachments"],
+                    "attachments_hint": f"{V2_MESSAGES}.payload_json",
+                }
+                for row in db.execute(
+                    "SELECT role, json_extract(payload_json, '$.text') AS text, "
+                    "json_extract(payload_json, '$.attachments') AS attachments "
+                    f"FROM {V2_MESSAGES} WHERE thread_id=? AND streaming=0 AND role IN ({placeholders}) "
+                    "ORDER BY created_at, message_id",
+                    (record["thread_id"], *roles),
+                )
+            ]
+        else:
+            rows = list(db.execute(
+                f"SELECT * FROM projection_thread_messages WHERE thread_id=? AND role IN ({placeholders}) ORDER BY created_at, message_id",
+                (record["thread_id"], *roles),
+            ))
     if args.limit:
         rows = rows[-args.limit:]
     print(f"Thread: {record['title']}\nLink: {record.get('deep_link', '(environment-id unavailable)')}\nDatabase: {path}\n")
@@ -195,7 +281,8 @@ def show(args):
         text = message["text"]
         attachments = message.get("attachments_json")
         if attachments and attachments != "[]":
-            text += "\n[attachments; metadata in projection_thread_messages.attachments_json]"
+            where = message.get("attachments_hint") or "projection_thread_messages.attachments_json"
+            text += f"\n[attachments; metadata in {where}]"
         print(f"{message['role']}: {text}\n")
 
 
@@ -212,12 +299,14 @@ def main():
     for command in ("inventory", "subjects", "resolve", "show"):
         sub = commands.add_parser(command)
         stores = sub.add_mutually_exclusive_group()
-        stores.add_argument("--db", help="explicit state.sqlite path")
+        stores.add_argument("--db", help="explicit statev2.sqlite or state.sqlite path")
         stores.add_argument("--t3-home", help="T3 base directory (userdata/dev discovered beneath it)")
         if command in ("resolve", "show"):
             targets = sub.add_mutually_exclusive_group(required=True)
             targets.add_argument("--link", help="t3cork://app/<environment-id>/<thread-id>")
             targets.add_argument("--thread", help="T3 thread ID, for an explicitly selected or local store")
+        if command in ("inventory", "subjects"):
+            sub.add_argument("--include-subagents", action="store_true", help="also list T3 sub-agent child threads (v2 stores)")
         if command in ("subjects", "show"):
             sub.add_argument("--limit", type=positive_int, default=5 if command == "subjects" else None)
         if command == "show":

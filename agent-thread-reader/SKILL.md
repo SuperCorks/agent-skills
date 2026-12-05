@@ -9,7 +9,7 @@ Read local coding-agent thread stores on the current machine. This skill is read
 
 ## Supported Stores
 
-- T3 Code / T3 Cork: `~/.t3/userdata/state.sqlite`, `~/.t3-fork/userdata/state.sqlite`, and `T3CODE_HOME` stores. Also discovers `dev/state.sqlite` and ancestor worktree `.t3` directories. Each store's sibling `environment-id` identifies the environment in a deep link.
+- T3 Code / T3 Cork: `statev2.sqlite` (current, `orchestration_v2_*` tables) and `state.sqlite` (older stores) under `~/.t3/userdata/`, `~/.t3-fork/userdata/`, and `T3CODE_HOME`. Also discovers `dev/` stores and ancestor worktree `.t3` directories. A thread in both files of one state directory is reported once, from `statev2.sqlite`; its legacy `projection_threads` table stopped updating in October 2026 and is never read. Sub-agent child threads are skipped unless `--include-subagents` is passed to `inventory` or `subjects`. Each store's sibling `environment-id` identifies the environment in a deep link.
 - Codex Desktop: `~/.codex/session_index.jsonl`, `~/.codex/sessions/**/*.jsonl`, `~/.codex/archived_sessions/*.jsonl`
 - Codex CLI: same Codex JSONL stores, separated by `session_meta.payload.originator` values such as `codex_cli_rs` and `codex_exec`
 - Copilot CLI: `~/.copilot/session-state/*/events.jsonl`
@@ -68,11 +68,11 @@ Source filters for `subjects`:
 ## T3 Deep Links
 
 - Recognize `t3cork://`, `t3cork-dev://`, and `t3cork-preview://` links. The first path ID is the **environment**, the second is the **T3 thread**. `app/new?...` links are drafts, not stored conversations.
-- The helper matches the environment against the store's `environment-id`, then queries `projection_threads` and `projection_thread_messages` by thread ID. SQLite is opened read-only and includes current WAL data. Archived threads remain readable.
+- The helper matches the environment against the store's `environment-id`, then looks the thread up by ID: `orchestration_v2_projection_threads` and `orchestration_v2_projection_messages` (non-streaming rows, text in `payload_json`) in `statev2.sqlite`, or `projection_threads` and `projection_thread_messages` in an older `state.sqlite`. SQLite is opened read-only and includes current WAL data. Archived threads remain readable. `statev2.sqlite` can exceed 10 GB: query it by thread ID or with the indexed columns, never with unbounded scans of the messages table.
 - `show --link` prints chronological user/assistant messages. `--include-reasoning` explicitly adds separately stored reasoning. Attachment contents, tool calls, and tool results are not included in this projected conversation; an attachment marker indicates where metadata lives.
-- For a custom location, append `--t3-home /path/to/t3-base` or `--db /path/to/state.sqlite` to `resolve`/`show`. A link still requires a matching sibling `environment-id`. For a known database without that file, use `resolve --db /path/to/state.sqlite --thread THREAD_ID` or `show --db /path/to/state.sqlite --thread THREAD_ID`. Multiple matching stores require `--db` rather than an arbitrary choice.
+- For a custom location, append `--t3-home /path/to/t3-base` or `--db /path/to/statev2.sqlite` (or an older `state.sqlite`) to `resolve`/`show`. A link still requires a matching sibling `environment-id`. For a known database without that file, use `resolve --db <database> --thread THREAD_ID` or `show --db <database> --thread THREAD_ID`. Multiple matching stores require `--db` rather than an arbitrary choice.
 - If no matching local environment exists, report the checked stores and read the data on its known remote host when access is available. A deep link does not itself supply a server address or authorization; do not scan unrelated machines or open the desktop app just to resolve it.
-- For tool-level evidence, `resolve` returns `provider_name`, `provider_instance_id`, and `native_session_id` from T3's session/runtime mapping. Claude's native session comes from `resume_cursor_json.resume`; Codex's comes from `resume_cursor_json.threadId`. Locate that ID in the corresponding account's native store. The T3 thread ID and native session ID can differ, and a default account's store may not contain another provider instance's transcript. Missing native logs do not prevent reading the projected conversation.
+- For tool-level evidence, `resolve` returns `provider_name`, `provider_instance_id`, and `native_session_id` from T3's session/runtime mapping. In `statev2.sqlite` it comes from the thread's latest `orchestration_v2_projection_provider_threads` row (`payload_json.nativeThreadRef.nativeId`). In an older `state.sqlite`, Claude's native session comes from `resume_cursor_json.resume` and Codex's from `resume_cursor_json.threadId`. Locate that ID in the corresponding account's native store. The T3 thread ID and native session ID can differ, and a default account's store may not contain another provider instance's transcript. Missing native logs do not prevent reading the projected conversation.
 
 ## Response Guidelines
 
@@ -90,6 +90,8 @@ If the helper script cannot run, inspect stores directly:
 ```bash
 # T3: compare the environment first, then use the T3 thread ID in that store.
 cat "$T3_STATE_DIR/environment-id"
+sqlite3 -readonly "file:$T3_STATE_DIR/statev2.sqlite?mode=ro" "select thread_id, title, updated_at from orchestration_v2_projection_threads where coalesce(json_extract(payload_json,'$.lineage.relationshipToParent'),'') <> 'subagent' order by updated_at desc limit 20;"
+# Older stores without statev2.sqlite:
 sqlite3 -readonly "$T3_STATE_DIR/state.sqlite" 'select thread_id, title from projection_threads;'
 
 jq -r '.thread_name // .title // empty' ~/.codex/session_index.jsonl
