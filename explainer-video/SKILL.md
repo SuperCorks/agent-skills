@@ -38,7 +38,8 @@ audience-neutral narration unless asked otherwise: don't open by naming one view
   the claims you put on screen yourself.
 - **Audit the script before voicing.** Check every narrated or on-screen fact against the code, data,
   or product, with `claim-audit` when it is installed. Wording the user corrected goes into
-  `locked-wording.md` beside `script.md` (never as `> ` lines, which get voiced); check every new
+  `locked-wording.md` beside `script.md`, or in `~/.claim-audit/<project>/<video>/` when the video
+  project lives in a client repository (never as `> ` lines, which get voiced); check every new
   script version against it, including versions written in another thread.
 - **The script format** is the template's `script.md`:
   - `## N · Title (≈Ns)` starts a scene; `## N · Chapter K: Title` makes it a chapter.

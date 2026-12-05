@@ -59,20 +59,22 @@ For every question the deliverable asks its reader, search the sources first: th
 
 ## 5. Keep corrected wording from coming back
 
-When the user corrects the wording of a deliverable, record the correction in `locked-wording.md` beside the deliverable's working files, as the old wording, the new wording, and the date. For a deliverable without a folder, use a file named for it (for example `locked-wording-<deliverable>.md`) in a private, untracked notes folder for the project, never a shared task record or a client repository's tracked files. For a narrated script, keep it in its own file, never as narration lines. Before every later version goes out, check it against `locked-wording.md`, including versions written in another thread. When the deliverable's working files sit in a client repository, keep `locked-wording.md` and the claims ledger in an untracked notes folder outside it.
+When the user corrects the wording of a deliverable, record the correction in `locked-wording.md` in the deliverable's notes folder (see Output), as the old wording, the new wording, and the date. For a narrated script, keep it in its own file, never as narration lines. Before every later version goes out, check it against `locked-wording.md`, including versions written in another thread.
 
 ## 6. Independent check before a first share
 
-Run an independent check before the first share of a report, brief, deck, marketing copy, or video script, and for client drafts that state numbers. The first share is the first time it goes to anyone other than the user: a task attachment, a shared or public link, a shared Doc, a sent message, or a publish. Handing a draft back to the user is not a share. Skip it for task work summaries, PR bot replies, and short drafts without numbers.
+Run an independent check before the first share of a report, brief, deck, marketing copy, or video script, and for client drafts that state numbers. The first share is the first time it goes to anyone other than the user: a task attachment, a shared or public link, a shared Doc, a sent message, or a publish. Handing a draft back to the user is not a share. Skip it for task work summaries, PR bot replies, and short drafts without numbers. For a deliverable the user will send or publish themselves (copy they paste, a draft they send), run it before handing over the version meant to go out.
 
 Give a fresh sub-agent on the thread's model only the deliverable and a list of the sources (paths, URLs, and the exact queries behind each number), without your labels, actions, or this conversation. Ask it to list the claims it cannot confirm from those sources. Resolve each one before sharing: fix the claim, add the missing source, or reword it. Then add a line to the ledger, `Independent check: <date>, <open items or none>`, so a later thread can see it ran.
 
 ## Output
 
-Keep a claims ledger beside the deliverable's working files (for example `claims.md`), never inside a client copy and never in a client repository's tracked files. For a deliverable without a working folder (a Slack reply, an email, a task note), keep the ledger in a scratch directory outside Git or summarize it in your reply to the user:
+Keep a claims ledger (`claims.md`) in the deliverable's notes folder (see below), never inside a client copy:
 
 | Claim | Label | Source (path, URL, query, or quote) | Action |
 | --- | --- | --- | --- |
+
+**Notes folder.** `claims.md` and `locked-wording.md` live together, where a later thread will look for them: beside the deliverable's working files when those are yours (a report folder, a video project outside a client repository), otherwise in `~/.claim-audit/<project>/<deliverable>/`. That covers deliverables inside a client repository and those without a folder (a Slack reply, an email, a task note). Never put them in a client repository's tracked files or a shared task record.
 
 Report to the user, in a line or two, how many claims you checked, what you changed, and anything left on the to-confirm list. Put the to-confirm list below a draft, outside the text to be sent.
 

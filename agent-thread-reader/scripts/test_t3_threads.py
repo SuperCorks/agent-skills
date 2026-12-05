@@ -103,6 +103,9 @@ class T3ThreadsTest(unittest.TestCase):
         ])
         db.execute("INSERT INTO orchestration_v2_projection_threads VALUES ('thread-fork', 'project-a', 'Forked plan', '2026-12-05', '2026-12-05', NULL, NULL, ?)",
                    (json.dumps({"lineage": {"relationshipToParent": "fork"}, "forkedFrom": {"type": "run", "threadId": "thread-b"}}),))
+        db.execute("INSERT INTO orchestration_v2_projection_threads VALUES ('thread-side', 'project-a', 'Side chat', '2026-12-05', '2026-12-05', NULL, NULL, ?)",
+                   (json.dumps({"lineage": {"relationshipToParent": "fork", "parentThreadId": "thread-b"}, "forkedFrom": None}),))
+        db.execute("INSERT INTO projection_thread_messages VALUES ('l3', 'thread-b', 'user', 'Legacy note with a file.', '2026-12-01', '[{\"id\": \"f\"}]')")
         db.execute("INSERT INTO orchestration_v2_projection_turn_items VALUES ('ti-1', 'thread-b', 'reasoning', '2026-12-02T12:00', ?)",
                    (json.dumps({"text": "Thinking about the release.", "startedAt": "2026-12-02T12:00"}),))
         provider = {"driver": "codex", "nativeThreadRef": {"driver": "codex", "nativeId": "native-codex-b"}}
@@ -145,6 +148,9 @@ class T3ThreadsTest(unittest.TestCase):
         from urllib.parse import quote
         linked = json.loads(self.run_reader("resolve", "--link", "t3cork://app/environment-a/" + quote(child, safe="")).stdout)
         self.assertEqual(linked["thread_id"], child)
+        raw = json.loads(self.run_reader("resolve", "--link", "t3cork://app/environment-a/" + child).stdout)
+        self.assertEqual(raw["thread_id"], child)
+        self.assertEqual(raw["deep_link"], "t3cork://app/environment-a/" + quote(child, safe=""))
 
     def test_v2_messages_and_native_session(self):
         self.make_v2_store(self.db.parent)
@@ -152,7 +158,7 @@ class T3ThreadsTest(unittest.TestCase):
         record = json.loads(self.run_reader("resolve", "--link", link).stdout)
         self.assertEqual(record["native_session_id"], "native-codex-b")
         self.assertEqual(record["provider_instance_id"], "account-b")
-        self.assertEqual(record["message_counts_by_role"], {"assistant": 1, "user": 2})
+        self.assertEqual(record["message_counts_by_role"], {"assistant": 2, "user": 3, "reasoning": 2})
         output = self.run_reader("show", "--link", link).stdout
         self.assertLess(output.index("user: Plan the release."), output.index("assistant: Release plan drafted."))
         self.assertNotIn("Partial stream", output)
@@ -167,6 +173,9 @@ class T3ThreadsTest(unittest.TestCase):
         self.assertIn("reasoning: Legacy reasoning.", with_reasoning)
         fork = self.run_reader("show", "--link", "t3cork://app/environment-a/thread-fork").stdout
         self.assertIn("Forked from thread thread-b", fork)
+        side = self.run_reader("show", "--link", "t3cork://app/environment-a/thread-side").stdout
+        self.assertIn("Forked from thread thread-b", side)
+        self.assertIn("Legacy note with a file.\n[attachments; metadata in projection_thread_messages.attachments_json]", output)
         latest = self.run_reader("show", "--link", link, "--limit", "1").stdout
         self.assertIn("Delegated task finished.", latest)
         self.assertNotIn("user: Plan the release.", latest)
