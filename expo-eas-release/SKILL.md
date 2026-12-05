@@ -16,28 +16,28 @@ Whether a change reaches existing installs over the air depends on the runtime v
 ## 1. Compare the change with the builds people actually have
 
 1. Read the project's `runtimeVersion` setting in `app.json` or `app.config.*` (for example `policy: "appVersion"` or `policy: "fingerprint"`), the build profiles in `eas.json`, and which update branch each channel points to (`eas channel:list`).
-2. Find the builds users actually run: the build number live in App Store Connect and Google Play (not one awaiting review), then its EAS build ID (`eas build:list --platform <ios|android> --build-profile <profile>`). Check that it has updates enabled and points at this project (`updates.enabled`, `updates.url`).
+2. Find every build users can still run on the target channel and runtime: the build numbers live in App Store Connect and Google Play (not one awaiting review) and older supported builds that share the channel and runtime, then their EAS builds (`eas build:list --platform <ios|android> --build-profile <profile> --app-build-version <store build number>`; the list shows only recent builds without a filter). Check that each has updates enabled and points at this project (`updates.enabled`, `updates.url`). Note the channel's active branch rollouts and their percentages (`eas channel:view <channel>`).
 3. Fingerprint the change with the profile's configuration and compare it with the shipped build's fingerprint:
 
    ```bash
    EXPO_NO_DOTENV=1 eas fingerprint:generate --build-profile <profile> --platform ios --json
-   eas build:list --platform ios --build-profile <profile> --status finished --json   # the shipped build's fingerprint.hash
+   eas build:list --platform ios --build-profile <profile> --app-build-version <store build number> --json   # its fingerprint.hash
    eas fingerprint:compare <shipped-hash> <generated-hash>
    ```
 
-   Pass two hashes; `fingerprint:compare` ignores `--build-id` when a hash is given. `EXPO_NO_DOTENV=1` keeps local `.env` files out, as EAS builds do. If the comparison lists only environment-derived inputs (`extra`, `eas.json`), check that you generated with the same variables the build used before concluding anything changed.
-4. Resolve the runtime the publish will use, with only the variables `eas update` or the CI publish job will receive. `eas update --environment` sets `EXPO_NO_DOTENV=1` and does not read a build profile's `env` block; `expo-updates` reads only the process environment:
+   Pass two hashes; `fingerprint:compare` ignores `--build-id` when a hash is given. `EXPO_NO_DOTENV=1` keeps local `.env` files out; the fingerprint recorded at build time may include them, and `--build-profile` loads only plain-text and sensitive EAS variables, not secret or CI-only ones. When the differences are app-config values or plugins that depend on variables (`extra`, a bundle ID read from `.env`, a plugin enabled by a secret), regenerate from a clean checkout of the shipped commit with the build's variables before concluding anything changed. An edit to `eas.json` itself is a real change. Matching fingerprints only cover what the project's fingerprint configuration hashes: if the diff touches native build inputs it skips (for example `eas.json` build settings such as a Gradle command, under presets that skip `eas.json`), check them by hand.
+4. Resolve the runtime the publish will use, with only the variables `eas update` or the CI publish job will receive. `eas update --environment` sets `EXPO_NO_DOTENV=1` and does not read a build profile's `env` block; `expo-updates` ignores EAS environments and `eas.json` `env` blocks, and under the `fingerprint` policy loads local `.env*` files unless `EXPO_NO_DOTENV=1` is set:
 
    ```bash
    eas env:exec <environment> 'EXPO_NO_DOTENV=1 npx expo-updates runtimeversion:resolve --platform ios'
    ```
 
    If a runtime-affecting variable exists only in a build profile's `env` block, move it to the EAS environment or pass it to the publish command as well.
-5. Decide per profile and platform from the sources the comparison lists:
-   - **No change, and the runtime equals the shipped build's:** an EAS Update published to the branch that build's channel points to reaches it.
+5. Decide per profile and platform from two facts: whether native sources changed (step 3), and whether the publish runtime equals each supported build's runtime (step 4):
+   - **No native change and the runtime matches:** an EAS Update published to the branch that build's channel points to reaches it.
    - **Native sources changed** (native modules, config plugins, native configuration): existing binaries cannot run the new code safely, even if the runtime string is unchanged under the `appVersion` or a manual policy. Bump the runtime and ship new binaries.
-   - **Only non-native inputs changed** (for example a version string, `extra`, or a `submit` setting in `eas.json` or app config, all hashed by default): no native change, but under the `fingerprint` policy the runtime moved, so existing builds will not receive the update. Move the value out of the hashed inputs (`.fingerprintignore`, or `sourceSkips` in `fingerprint.config.js`) or ship binaries, and say which.
-6. Report a table: profile, platform, shipped build and its runtime, sources changed (native or not), change runtime, channel → branch, updates enabled, and "OTA reaches existing builds" yes or no. Never write "no new binary needed" without it.
+   - **No native change, but the runtime moved** (for example a version string, `extra`, or a `submit` setting in `eas.json` changed, and the `fingerprint` or `appVersion` policy hashes or uses it): existing builds will not receive the update. To reach them, restore those inputs to their shipped values; otherwise ship binaries. Adding `.fingerprintignore` entries or `sourceSkips` changes the hash too, so it only prevents drift after a new binary ships with it. Re-run step 4 after any change and recommend OTA only on an exact match.
+6. Report a table: profile, platform, each supported build and its runtime, sources changed (native or not), change runtime, channel → branch with any rollout percentages, updates enabled, and "OTA reaches existing builds" yes or no per build. Never write "no new binary needed" without it.
 
 ## 2. Build release configuration for native changes
 
