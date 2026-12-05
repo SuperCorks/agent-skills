@@ -1,6 +1,6 @@
 interface:
   display_name: "Expo EAS Release"
-  short_description: "Decide OTA update vs new binary from the computed runtime version"
+  short_description: "Decide OTA update vs new binary against the builds users run"
   default_prompt: "Use $expo-eas-release to check whether this Expo change can ship over the air or needs new builds."
 
 policy:
