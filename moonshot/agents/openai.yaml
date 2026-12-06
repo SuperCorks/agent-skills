@@ -1,0 +1,7 @@
+interface:
+  display_name: "Moonshot"
+  short_description: "Chase an unreasonable, measurable target and distill the win into small PRs"
+  default_prompt: "Use $moonshot to set a bold numeric target for this, build the bench first, and iterate until it's met or a measured limit is proven."
+
+policy:
+  allow_implicit_invocation: true
