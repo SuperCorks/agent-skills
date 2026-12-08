@@ -31,11 +31,11 @@ kernel:
   report_feedback: ask
 ```
 
-This is an example selection, not a skill default or application configuration. Resolve each
-setting from the most specific applicable `AGENTS.md` that supplies it; a missing setting defaults
-to `off`, except an unset `in_review`, which follows `task_lifecycle` so that files written before
-it existed keep their behavior. Direct user instructions override a preset for the requested
-action. The skill defines the behavior; `AGENTS.md` selects it.
+This example matches the defaults; it is not application configuration. Resolve each setting from
+the most specific applicable `AGENTS.md` that supplies it; a missing setting, including every
+setting when no `kernel:` block applies, defaults to `ask`. Set `off` explicitly to stop an agent
+from offering an action. Direct user instructions override a preset for the requested action. The
+skill defines the behavior; `AGENTS.md` selects it.
 
 Kernel is adding per-organization standing answers (the autonomy contract) that use these same
 setting names. Once Kernel serves one for a task's organization, its settings win over `AGENTS.md`
