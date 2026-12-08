@@ -21,6 +21,7 @@ Host-global, workspace, or project `AGENTS.md` instructions can select these ind
 kernel:
   thread_attachment: ask
   task_lifecycle: ask
+  in_review: ask
   work_summaries: ask
   github_prs: ask
   task_attachments: ask
@@ -32,13 +33,20 @@ kernel:
 
 This is an example selection, not a skill default or application configuration. Resolve each
 setting from the most specific applicable `AGENTS.md` that supplies it; a missing setting defaults
-to `off`. Direct user instructions override a preset for the requested action. The skill defines
-the behavior; `AGENTS.md` selects it.
+to `off`, except an unset `in_review`, which follows `task_lifecycle` so that files written before
+it existed keep their behavior. Direct user instructions override a preset for the requested
+action. The skill defines the behavior; `AGENTS.md` selects it.
+
+Kernel is adding per-organization standing answers (the autonomy contract) that use these same
+setting names. Once Kernel serves one for a task's organization, its settings win over `AGENTS.md`
+for that organization's tasks, and direct user instructions still win over both. Until then,
+`AGENTS.md` is the only source.
 
 | Setting | `off` | `ask` | `yolo` |
 | --- | --- | --- | --- |
 | `thread_attachment` | Do not initiate or offer to link the current thread. | Show the current thread and target tasks; link after approval. | Link the current thread to each task being worked on without asking. |
-| `task_lifecycle` | Do not initiate or offer task completion or the In review or Blocked moves. | Propose marking the task Done, moving it to In review after you open or link its pull request, or moving it to Blocked (and back) as described below, and obtain approval before updating it. | Make those same changes without asking when their conditions are met. |
+| `task_lifecycle` | Do not initiate or offer task completion or the Blocked move. | Propose marking the task Done, or moving it to Blocked (and back), as described below, and obtain approval before updating it. | Make those same changes without asking when their conditions are met. |
+| `in_review` | Do not initiate or offer the In review move. | After you open or link the task's pull request, propose moving it to In review and obtain approval. | Move it to In review without asking once you open or link its pull request. |
 | `work_summaries` | Do not prepare, offer, or save a Kernel work summary. | Show the exact Markdown and Kernel task destination; save after approval. | Prepare and save the summary without asking. |
 | `github_prs` | Do not initiate or offer pull request links. | Show the pull request URL and Kernel task destination; link after approval. | Link each pull request you open for the task without asking. |
 | `task_attachments` | Do not initiate or offer attachments. | Show each file name or link and the task; attach after approval. | Attach the task's files and links without asking. |
@@ -51,11 +59,12 @@ the behavior; `AGENTS.md` selects it.
   it needs to work on within the authorized assignment. Apply it when beginning work on each task,
   including tasks discovered later. Merely reading, mentioning, or comparing a task is not work on it.
   The preset does not authorize expanding the assignment to other work.
-- Lifecycle automation covers only Done/completed, the In review move after you open or link the
-  task's pull request, and the Blocked move and its return described in
-  [Task completion and other lifecycle changes](#task-completion-and-other-lifecycle-changes).
-  Every other transition, including Dropped and reopening, requires a direct user request under
-  every preset; do not initiate or offer those transitions.
+- Lifecycle automation covers only three moves, described in
+  [Task completion and other lifecycle changes](#task-completion-and-other-lifecycle-changes):
+  `task_lifecycle` covers Done/completed and the Blocked move and its return, and `in_review`
+  covers only the In review move after you open or link the task's pull request. Neither
+  authorizes the other's moves. Every other transition, including Dropped and reopening, requires
+  a direct user request under every preset; do not initiate or offer those transitions.
   Completing a smaller assignment or stopping a Codex or T3 Code turn does not complete the whole
   Kernel task.
 - When summaries are enabled, prepare one at completion and at meaningful pauses after substantive
@@ -66,10 +75,10 @@ the behavior; `AGENTS.md` selects it.
   Kernel task. Unlinking, or linking a pull request you did not author in this work, requires a
   direct user request under every preset.
 - Settings and approvals are independent. Thread attachment does not authorize a summary,
-  completion, or a pull request link, and those approvals do not authorize thread attachment.
-  `yolo` supplies standing authorization only for that setting: `task_metadata` covers title,
-  description, and tags but not dates, priority, Duration, or time records, and no preset authorizes
-  unrelated changes.
+  completion, the In review move, or a pull request link, and those approvals do not authorize
+  thread attachment. `yolo` supplies standing authorization only for that setting: `task_metadata`
+  covers title, description, and tags but not dates, priority, Duration, or time records, and no
+  preset authorizes unrelated changes.
 - Summary `off` does not suppress ordinary conversation answers or a directly requested summary.
   Do not query association or work-note endpoints solely to offer management that is off.
 
@@ -430,13 +439,16 @@ completion to changed scope blindly. For directly requested non-completion trans
 current contract for `PATCH /tasks/{taskId}` with `{version, lifecycle}` and any requested fields.
 Do not start a work session or change time records as a shortcut to setting lifecycle.
 
-Moving a task to In review is the one other transition `task_lifecycle` covers, and only after you
-open or link that task's pull request (see the next section). Reread the task first and move it only
-from `backlog`, `ready`, or `active`; leave a task that is already `in_review`, `blocked`, `done`, or
-`dropped` unchanged. Use `PATCH /tasks/{taskId}` with `{version, lifecycle: "in_review"}` and an
-Idempotency-Key after `ask` approval or under `yolo`. Drop a task only when the user directly asks:
-`PATCH /tasks/{taskId}` with `{version, lifecycle: "dropped", droppedReason}`, where the reason is
-optional and should be the user's own words.
+Moving a task to In review is governed by `in_review`, not `task_lifecycle`, and applies only after
+you open or link that task's pull request (see the next section). Reread the task first and move it
+only from `backlog`, `ready`, or `active`; leave a task that is already `in_review`, `blocked`,
+`done`, or `dropped` unchanged. Use `PATCH /tasks/{taskId}` with `{version, lifecycle: "in_review"}` and an
+Idempotency-Key after `in_review` `ask` approval or under `in_review: yolo`. The move only says the
+work waits on review: it never completes the task, and `in_review: yolo` does not authorize Done.
+
+Drop a task only when the user directly asks: `PATCH /tasks/{taskId}` with
+`{version, lifecycle: "dropped", droppedReason}`, where the reason is optional and should be the
+user's own words.
 
 `task_lifecycle` also covers moving a task to Blocked when you stop work on it because it cannot
 proceed until someone or something outside the current conversation acts: a decision, access, a
@@ -498,7 +510,7 @@ Resolve the destination with the association procedure above; link only ordinary
 - On `github_repository_not_connected` or `github_app_not_configured`, report that the GitHub App
   must be installed or refreshed in the signed-in Kernel UI; do not retry or work around it.
 - Linking itself never changes task lifecycle. After the pull request is linked (or already listed),
-  apply `task_lifecycle` to the In review move described above. Pull request state, including
+  apply `in_review` to the In review move described above. Pull request state, including
   merged, is not by itself evidence that the task is complete, and never a reason to drop it.
 
 ## Inbox analysis diagnosis
