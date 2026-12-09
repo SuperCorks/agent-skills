@@ -89,6 +89,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [remote-hosts](remote-hosts) | Connect to and operate persistent remote coding workspaces over SSH |
 | [requirements-interview](requirements-interview) | Clarify consequential requirements through focused questions, context-first synthesis, and evidence provenance |
 | [security-guidance](security-guidance) | Security review checklist for common vulnerabilities with severity and confidence reporting |
+| [sembly](sembly) | Search Sembly meetings by title or spoken content, read minutes, key items, and tasks through the MCP token, and export timestamped transcripts from the signed-in web app |
 | [serena-context](serena-context) | Use Serena for exact semantic code retrieval, references, diagnostics, and worktree-safe project switching |
 | [session-reflect](session-reflect) | Review a session transcript with parallel reviewers and propose approved, durable edits to skills or agent rules |
 | [skills-browser](skills-browser) | Find useful Agent Skills in curated public skill repositories for a user query |
