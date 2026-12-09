@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sembly"
+  short_description: "Search meetings, read notes, tasks, and timestamped transcripts"
+  default_prompt: "Use $sembly to find my recent meetings and summarize decisions with sources."
