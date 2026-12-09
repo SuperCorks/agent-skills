@@ -39,7 +39,10 @@ Left pending: **S9** Linear "<issue>" — accepting can post the Kernel task lin
 **S7** reply draft to <recipient> ([open in Kernel](link)) — not sent.
 
 ### Organization page and people
-- **O1** Dates: <exact change>. **O2** People: <person, role>. **O3** Meeting note on <event>: <links>.
+- **O1** Dates: <exact change>. **O3** Meeting note on <event>: <links>.
+- **O2** People: add <name> (<email>) as <role> on <organization or project>, from [source](link).
+  Or: <name>'s role on <page> becomes <role>; <name> left <page> on <date>; <name>'s <field>
+  becomes <value>. One line per person.
 
 ### Drafts for you to send
 - **D1** Slack, thread reply in [#channel thread](permalink), to <name>:

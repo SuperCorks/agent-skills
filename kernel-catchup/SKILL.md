@@ -97,8 +97,9 @@ Do not keep a separate source map. Build the scope each run from what Kernel alr
 - Inbox routing rules that send to this organization (`GET /inbox-sources`, then
   `GET /inbox-sources/{sourceId}/rules` per source): sender emails and domains, Slack channels,
   meeting rules.
-- The organization's people (`GET /organizations/{organizationId}/people`, then each person):
-  emails, domains, Slack member IDs, and which Slack workspace.
+- The organization's people (`GET /organizations/{organizationId}/people`, both `data` and
+  `onProjects`, then each person with their memberships): emails, domains, Slack member IDs,
+  which Slack workspace, and each person's role on the organization and on each of its projects.
 - LLM.txt "Systems and code" and "Accounts" lines: repositories, Asana and other account aliases,
   provider gateways. Resources → Communication: channels, agendas, Asana projects.
 - The workspace `AGENTS.md` when the run starts inside the client's project.
@@ -143,6 +144,23 @@ Then decide each item: **U** update to an existing task (notes, comment, work no
 **N** new task, **O** organization page or people directory change, **X** someone else's
 action (listed, no task), or nothing. Check open tasks first so updates are not proposed as new
 tasks, and check tasks done recently so finished work is not reopened by accident.
+
+**People.** Check the organization's people against everyone in the ledger, and propose an **O**
+people item for each difference:
+
+- Someone from the client side who is not in the directory (a meeting attendee, email sender,
+  Slack member or Asana commenter who works with this client): search the whole workspace first
+  (`GET /people?query=`, `GET /people/suggestions`). Someone found elsewhere gets a membership
+  here; only someone found nowhere is created, with the membership in the same call.
+- Someone who works on one project only: a project membership rather than the organization's.
+- A new role, title, email, phone, Slack account or timezone: a patch on the person, or a
+  `membershipUpdate` for the role on this organization or project.
+- Someone who left the client or a project: a `membershipUpdate` with `endedOn`, which keeps the
+  role as history. Only when a source says so plainly, and never by deleting or archiving.
+- Notes about how a person works (preferences, who decides what) go in the person's `notes` (added to
+  the live notes, which a patch replaces whole), not the organization page.
+
+Every person item names its source. Familiarity changes only when the user names it.
 
 Compare a written recap with the meeting transcript and list where they differ.
 

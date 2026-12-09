@@ -51,7 +51,7 @@ ITEM_KEYS = {
     "page_edit": {"target", "targetId", "targetOrganizationId", "tab", "documentId",
                   "version", "newTabRequested", "change", "content"},
     "people_edit": {"personId", "personVersion", "createPerson", "patch", "membership",
-                    "personOrganizationIds"},
+                    "membershipUpdate", "personOrganizationIds"},
     "event_note": {"eventId", "notesVersion", "content", "eventMatchEvidence", "eventStartsAt"},
     "other_action": {"owner", "action"},
     "draft": {"channel", "destinationLink", "destinationDescription", "placement",
@@ -67,6 +67,8 @@ STRING_FIELDS = {"type", "action", "cardKind", "provider", "reason", "from", "to
 PERSON_PATCH_KEYS = {"contactMethods", "emails", "familiarity", "name", "notes", "phones",
                      "slackAccounts", "timezone", "worksAt"}
 PERSON_CREATE_KEYS = PERSON_PATCH_KEYS | {"memberships"}
+MEMBERSHIP_UPDATE_KEYS = {"membershipId", "membershipVersion", "membershipOrganizationId",
+                          "role", "endedOn"}
 MEMBERSHIP_KEYS = {"organizationId", "projectId", "role", "endedOn", "projectOrganizationId"}
 CARD_BASE_KEYS = {"cardId", "cardVersion", "cardKind", "provider", "cardOrganizationId",
                   "matchEvidence", "action"}
@@ -727,8 +729,12 @@ class Checker:
             self.err(item_id, "personId is the existing person's id")
         if not item.get("personId") and not item.get("createPerson"):
             self.err(item_id, "personId, or createPerson after a directory search")
-        if item.get("personId") and not item.get("patch") and not item.get("membership"):
-            self.err(item_id, "an existing person needs a patch or a membership to change")
+        if item.get("personId") and not item.get("patch") and not item.get("membership") \
+                and not item.get("membershipUpdate"):
+            self.err(item_id, "an existing person needs a patch, a membership or a "
+                              "membershipUpdate to change")
+        if "membershipUpdate" in item:
+            self.check_membership_update(item)
         if item.get("personId") and item.get("createPerson"):
             self.err(item_id, "personId edits an existing person; createPerson makes a new one, not both")
         if item.get("personId") and "patch" in item \
@@ -773,6 +779,32 @@ class Checker:
                                   "(read from Kernel, stripped before sending) equal to this "
                                   "run's organization")
         self.gated(item, fields, {"familiarity"})
+
+    def check_membership_update(self, item):
+        """Change a role on, or end, a membership this organization owns."""
+        item_id = item["id"]
+        update = item["membershipUpdate"]
+        if not item.get("personId"):
+            self.err(item_id, "membershipUpdate changes an existing person's membership (personId)")
+        if not self.allowed_keys(item, update, MEMBERSHIP_UPDATE_KEYS, "membershipUpdate"):
+            return
+        if not nonempty_str(update.get("membershipId")) or not is_version(update.get("membershipVersion")):
+            self.err(item_id, "membershipUpdate needs membershipId and membershipVersion (>= 1)")
+        if update.get("membershipOrganizationId") != self.org_id:
+            self.err(item_id, "membershipUpdate carries membershipOrganizationId (the organization "
+                              "the membership's page belongs to, read from Kernel) equal to this "
+                              "run's; it is stripped before sending")
+        if "role" not in update and "endedOn" not in update:
+            self.err(item_id, "membershipUpdate gives role, endedOn, or both")
+        if "role" in update and not (isinstance(update["role"], str) and len(update["role"]) <= 300):
+            self.err(item_id, "role is text of at most 300 characters")
+        ended = update.get("endedOn")
+        if "endedOn" in update and ended is not None and not (
+                isinstance(ended, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", ended)):
+            self.err(item_id, "endedOn is a YYYY-MM-DD date, or null to make the role current again")
+        if "endedOn" in update and not nonempty_str(item.get("userWords")):
+            self.err(item_id, "ending or restoring a membership needs the user's words "
+                              "(userWords) saying the person left or came back")
 
     def organization_refs(self, value):
         """Every organization id named anywhere inside a people payload."""

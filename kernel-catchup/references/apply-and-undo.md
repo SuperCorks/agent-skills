@@ -67,7 +67,7 @@ unchanged even if the card has moved on since):
 | 4 | U | `PATCH /tasks/{id}` `{version: taskVersion, …patch}`; `POST /tasks/{id}/comments` `{body: comment}`; `POST /tasks/{id}/work-notes` `{body: workNote}`; `POST /tasks/{id}/link-attachments` `{url, label}` per link |
 | 5 | L | Done: `POST /tasks/{id}/complete` `{version}`. Other moves: `PATCH /tasks/{id}` `{version, lifecycle: to}`, plus `blockedReason` into Blocked or `droppedReason` into Dropped. Reversal: `POST /inbox-task-completions/{taskId}/undo` `{version, expectedCompletedAt}`, with `expectedCompletedAt` the `completedAt` from `GET /inbox-resolutions` |
 | 6 | O page | by tab, per the routing table in [changes-schema.md](changes-schema.md): Overview `PATCH /organizations/{id}` `{notes: content, version}`, LLM.txt `PUT …/llm-txt` `{body: content, version}`, an added tab `PATCH …/documents/{documentId}` `{body: content, version}`, a requested new tab `POST …/documents` `{title: tab, body: content}` |
-| 6 | O people | `PATCH /people/{personId}` `{version: personVersion, …patch}`; `POST /people` with `createPerson`; `POST /people/{personId}/memberships` with `membership`. Each list in a patch replaces the whole
+| 6 | O people | `PATCH /people/{personId}` `{version: personVersion, …patch}`; `POST /people` with `createPerson`; `POST /people/{personId}/memberships` with `membership`; `PATCH /person-memberships/{membershipId}` `{version: membershipVersion, role?, endedOn?}` with `membershipUpdate` (ending the person's membership on the organization they work at also clears `worksAt`; the response says so in `worksAtCleared`). Each list in a patch replaces the whole
 list on a workspace-wide person, so send the live entries plus the addition. Remove each membership's `projectOrganizationId` first: it is evidence, not part of the body |
 | 7 | O meeting note | `PATCH /calendar-events/{eventId}/notes` `{notes: content, version: notesVersion}`, after checking that the live event still starts at `eventStartsAt` with the organizer or attendees in `eventMatchEvidence` |
 
@@ -109,6 +109,8 @@ Undo only when the user asks. What each write can undo, and until when:
 | Card rejected | `POST /inbox-suggestions/{id}/undo` `{version, disposition: "rejected"}` | the card is unchanged |
 | Cards merged | `POST /inbox-suggestions/{primaryId}/unmerge` with `{mergeId, version}` | the primary is still pending and unedited, with no later merge |
 | Completion Kernel made | `POST /inbox-task-completions/{taskId}/undo` `{version, expectedCompletedAt}` | the completion is unchanged; see the Kernel guide |
+| Membership ended | `PATCH /person-memberships/{membershipId}` `{version, endedOn: null}`, plus `restoreWorksAt: true` when the end cleared `worksAt` | the membership is unchanged since |
+| Membership added | `DELETE /person-memberships/{membershipId}?version=` (erases the role) | the membership is unchanged since |
 | Task, page or note edit | another versioned edit back to the previous value (kept in the journal) | always, by hand |
 
 Read the current version before any undo. The final report lists the undo handles that still

@@ -736,7 +736,7 @@ class PassThreeNeon(unittest.TestCase):
     def test_person_shapes(self):
         doc = add({"id": "O9", "type": "people_edit", "title": "t", "evidence": ["e"],
                    "personId": "p-1", "personOrganizationIds": [ORG]})
-        self.assertIn("patch or a membership", messages(run(doc)))
+        self.assertIn("a patch, a membership or a membershipUpdate", messages(run(doc)))
         doc = add({"id": "O9", "type": "people_edit", "title": "t", "evidence": ["e"],
                    "personId": "p-1", "personOrganizationIds": [ORG],
                    "membership": {"organizationId": ORG, "projectId": "p-a",
@@ -757,6 +757,35 @@ class PassThreeNeon(unittest.TestCase):
                    "cardVersion": 1, "cardKind": "task", "provider": "slack",
                    "cardOrganizationId": ORG, "action": "discard", "guestsShown": ["a@b.c"]})
         self.assertFalse(run(doc)["ok"])
+
+
+class MembershipUpdates(unittest.TestCase):
+    def item(self, update, **extra):
+        base = {"id": "O9", "type": "people_edit", "title": "t", "evidence": ["e"],
+                "personId": "p-1", "personOrganizationIds": [ORG],
+                "membershipUpdate": dict({"membershipId": "m-1", "membershipVersion": 2,
+                                          "membershipOrganizationId": ORG}, **update)}
+        base.update(extra)
+        return add(base)
+
+    def test_role_change_passes(self):
+        result = run(self.item({"role": "Head of Ops"}))
+        self.assertTrue(result["ok"], result["errors"])
+
+    def test_ending_needs_user_words_and_a_date(self):
+        self.assertIn("userWords", messages(run(self.item({"endedOn": "2026-12-01"}))))
+        result = run(self.item({"endedOn": "2026-12-01"}, userWords="Dana left last week"))
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertIn("YYYY-MM-DD", messages(run(self.item({"endedOn": "Dec 1"}, userWords="x"))))
+
+    def test_other_org_membership_refused(self):
+        self.assertIn("membershipOrganizationId",
+                      messages(run(self.item({"role": "x", "membershipOrganizationId": "org-2"}))))
+
+    def test_needs_role_or_end_and_ids(self):
+        self.assertIn("role, endedOn, or both", messages(run(self.item({}))))
+        self.assertIn("membershipVersion", messages(run(self.item({"role": "x", "membershipVersion": 0}))))
+        self.assertIn("does not write", messages(run(self.item({"role": "x", "restoreWorksAt": True}))))
 
 
 if __name__ == "__main__":
