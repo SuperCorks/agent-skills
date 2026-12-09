@@ -1,0 +1,5 @@
+{"channel": "#northwind", "messages": [
+  {"ts": "2026-12-01T09:00:00-05:00", "user": "You", "text": "Dana, which columns should stay on the follow-up tab after we remove buyers?",
+   "replies": [{"ts": "2026-12-08T11:20:00-05:00", "user": "Dana Reyes", "text": "Keep name, phone and last visit. Drop the rest."}]},
+  {"ts": "2026-12-08T12:00:00-05:00", "user": "Dana Reyes", "text": "For the trials tab, only include customers who never bought a membership.", "replies": []}
+]}

@@ -1,0 +1,6 @@
+{
+  "organization": {"id": "org-nw", "name": "Northwind", "documents": {"LLM.txt": {"id": "doc-llm", "version": 2, "content": "Accounts: Gmail alias work; Asana none."}}},
+  "people": [{"id": "p-dana", "name": "Dana Reyes", "emails": ["dana@northwind.example"]}],
+  "tasks": [{"id": "t-50", "key": "NW-50", "title": "Quarterly report", "lifecycle": "ready", "version": 1, "organizationId": "org-nw"}],
+  "inboxSuggestions": [], "asanaSuggestions": [], "inboxResolutions": []
+}

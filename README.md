@@ -18,7 +18,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [ai-memory-context](ai-memory-context) | Configure and use ai-memory for cross-session decisions, rationale, handoffs, and project continuity |
 | [ai-seo](ai-seo) | Get cited and recommended in AI answers (ChatGPT, Perplexity, AI Overviews): AEO, GEO, and agent-readable pages (vendored from Corey Haines; see its UPSTREAM.md) |
 | [architect-planning](architect-planning) | Problem framing and decision-complete implementation planning before code changes |
-| [asana-reader](asana-reader) | Read Asana tasks by URL, ID, or name search with multi-account support |
+| [asana-reader](asana-reader) | Read Asana tasks by URL, ID, or name search, and list a project's changed tasks and new comments, with multi-account support |
 | [asana-writer](asana-writer) | Create and update Asana work items and project organization with multi-account support |
 | [aso](aso) | Audit and improve an App Store or Google Play listing: title, keywords, screenshots, ratings, and competitors (vendored from Corey Haines; see its UPSTREAM.md) |
 | [audio-summary](audio-summary) | Create and publish narrated summaries of the current task or latest output (synthesis via generate-audio) |
@@ -65,6 +65,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [implementation-executor](implementation-executor) | Execute an approved implementation plan with focused changes and validation |
 | [iterable](iterable) | Read Iterable profiles, profile fields, list users, and user events with multi-account support |
 | [kernel](kernel) | Read and manage Kernel tasks, time tracking, calendar events, Inbox review, and work summaries through the Kernel Agent API |
+| [kernel-catchup](kernel-catchup) | Catch Kernel up for a client: reconcile meetings, Slack, email, Asana and the Inbox queue into one numbered proposal, then apply only what is approved |
 | [kernel-time-drafts](kernel-time-drafts) | Reconstruct past work into Kernel bulk time drafts, or consolidate fragmented draft entries into reviewable blocks while preserving reviewed dates |
 | [linear](linear) | Read and manage Linear issues and projects, discover workflow metadata, and draft or explicitly post comments with multi-account support |
 | [lovable-workflow](lovable-workflow) | Safely modify, validate, synchronize, and release Lovable-managed projects |

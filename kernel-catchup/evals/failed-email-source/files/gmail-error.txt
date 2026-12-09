@@ -1,0 +1,3 @@
+$ gswitch run work -- gws gmail users messages list --params '{"q":"from:(@northwind.example) after:2026/11/30"}'
+Error: invalid_grant (Token has been expired or revoked.)
+Spark: Spark Desktop is not running.

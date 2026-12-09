@@ -1,6 +1,6 @@
 ---
 name: kernel-time-drafts
-description: Reconstruct past work into Kernel bulk time drafts with verified thread and tracker associations, or consolidate fragmented draft entries into reviewable blocks while preserving reviewed dates and staged links. Use for catch-up time-entry links and regrouping drafts, not invoices, task effort estimates, or accepting drafts.
+description: Reconstruct past work into Kernel bulk time drafts with verified thread and tracker associations, or consolidate fragmented draft entries into reviewable blocks while preserving reviewed dates and staged links. Use for catching up time entries and their links and for regrouping drafts, not invoices, task effort estimates, accepting drafts, or catching up a client's tasks and Inbox (kernel-catchup).
 ---
 
 # Kernel Time Drafts

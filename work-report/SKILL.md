@@ -1,6 +1,6 @@
 ---
 name: work-report
-description: Report what was done on a project over a date range by reading GitHub, Kernel, Slack, and local agent threads together, grouped by theme with links to tasks, PRs, and artifacts. Use when asked what happened, what was done, or what shipped since a date, for a weekly recap, a client update, or a standup brief. Not for planning future work or reviewing a single diff.
+description: Report what was done on a project over a date range by reading GitHub, Kernel, Slack, and local agent threads together, grouped by theme with links to tasks, PRs, and artifacts. Use when asked what happened, what was done, or what shipped since a date, for a weekly recap, a client update, or a standup brief. Not for planning future work, reviewing a single diff, or proposing Kernel changes (kernel-catchup).
 ---
 
 # Work Report

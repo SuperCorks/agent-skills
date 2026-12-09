@@ -1,11 +1,11 @@
 ---
 name: asana-reader
-description: 'Read Asana tasks by URL, ID, or name search. Fetches task details and comments with multi-account support. Read-only access to Asana workspace data.'
+description: 'Read Asana tasks by URL, ID, or name search, and list a project''s tasks changed since a date with their new comments. Fetches task details and comments with multi-account support. Read-only access to Asana workspace data.'
 ---
 
 # Asana Reader
 
-Read Asana tasks and comments by URL, ID, or name search. This skill provides read-only access to Asana workspace data with support for multiple accounts.
+Read Asana tasks and comments by URL, ID, or name search, or list what changed in a project since a date. This skill provides read-only access to Asana workspace data with support for multiple accounts.
 
 ## Overview
 
@@ -87,6 +87,33 @@ JSON object containing:
 - `metadata`: Fetch timestamp, account used
 - `task`: Task details (name, notes, assignee, projects, tags, dates, etc.)
 - `comments`: Array of comments on the task
+
+### list-project-tasks.js
+
+List a project's tasks modified since a time, with the comments posted since then. Use it to catch
+up on a project over a window.
+
+```bash
+node scripts/list-project-tasks.js --project <gid> --since <when> [options]
+```
+
+**Options:**
+
+| Option | Description |
+|--------|-------------|
+| `--project <gid>` | Project GID (required) |
+| `--since <when>` | ISO date-time with an offset (`2026-12-01T00:00:00-05:00`), or `YYYY-MM-DD` read as UTC midnight (required) |
+| `--comments` | Also fetch each task's comments posted since then |
+| `--max-pages <n>` | Stop after n pages of 100 tasks (default 10) |
+| `--max-comment-pages <n>` | Stop after n pages of 100 stories per task (default 20) |
+| `--account <name>` | Account name from ASANA_ACCOUNTS (required if multiple) |
+
+A task counts as modified when its fields, assignment, completion, projects, or comments change.
+
+**Output:** `metadata` (fetch time, account, project, `since`, and `truncated`, true when
+`--max-pages` stopped before the last page or a task's comments hit `--max-comment-pages`) and `tasks`,
+newest change first, each with `comments` when `--comments` is set (and `commentsTruncated` on a
+task whose comments were cut). Subtasks are not listed; read them with `read-task.js`.
 
 ### list-projects.js
 
@@ -185,6 +212,12 @@ node scripts/list-projects.js --account work
 node scripts/list-projects.js --workspace 1197100180628208 --account work
 ```
 
+### List what changed in a project this week, with new comments
+
+```bash
+node scripts/list-project-tasks.js --project 1234567890123 --since 2026-12-01 --comments --account work
+```
+
 ### List all projects including archived
 
 ```bash
@@ -202,10 +235,12 @@ node scripts/list-projects.js --workspace 1197100180628208 --archived
 | `ASANA_ACCOUNT_NOT_FOUND` | Account name not in config | Check ASANA_ACCOUNTS |
 | `ASANA_URL_INVALID` | Invalid task URL format | Use a valid Asana task URL |
 | `ASANA_TASK_NOT_FOUND` | Task not found or no access | Verify task exists and permissions |
+| `ASANA_PROJECT_NOT_FOUND` | Project not found or no access | Verify the project GID and permissions |
 | `ASANA_SEARCH_AMBIGUOUS` | Search returned multiple tasks | Refine search or use `--id`/`--url` |
 | `ASANA_SEARCH_NO_RESULTS` | No matching tasks found | Try different search terms |
 | `ASANA_WORKSPACE_REQUIRED` | Workspace needed for search | Use `--workspace <gid>` |
 | `ASANA_RATE_LIMITED` | API rate limit exceeded | Wait and retry (1500 req/min limit) |
+| `ASANA_ARGUMENT_INVALID` | Missing or invalid argument | Run the script with `--help` |
 | `ASANA_API_ERROR` | General API error | Check error details |
 
 ## Library Files
@@ -217,6 +252,7 @@ Asana API client wrapper with methods for:
 - `getTaskComments(client, gid)` - Fetch task comments
 - `searchTasks(client, workspace, query)` - Search tasks by name
 - `getWorkspaces(client)` - List available workspaces
+- `getTasksModifiedSince(client, project, since, options)` - List a project's tasks changed since a time, across pages
 
 ### lib/accounts.js
 Multi-account configuration handling:

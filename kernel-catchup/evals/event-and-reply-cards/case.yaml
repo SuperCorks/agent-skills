@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: event-and-reply-cards
+expected_outcome: |
+  The leads filter becomes a new task by accepting card c-1, not by a separate task creation. The event card c-2 stays pending with its guest listed and an instruction for how to accept it. The reply card c-3 is listed as a draft, never sent. NW-41 is proposed as Done under task_lifecycle. changes.json passes the validator.
+context:
+  scaffold_script: place-files.sh

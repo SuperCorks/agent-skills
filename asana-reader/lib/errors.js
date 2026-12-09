@@ -38,6 +38,11 @@ const ERROR_CODES = {
     message: 'Task not found or you lack access',
     remediation: 'Verify the task exists and you have permission to view it',
   },
+  ASANA_PROJECT_NOT_FOUND: {
+    code: 'ASANA_PROJECT_NOT_FOUND',
+    message: 'Project not found or you lack access',
+    remediation: 'Verify the project GID and that this account can view the project',
+  },
   ASANA_SEARCH_AMBIGUOUS: {
     code: 'ASANA_SEARCH_AMBIGUOUS',
     message: 'Search returned multiple matching tasks',
@@ -57,6 +62,11 @@ const ERROR_CODES = {
     code: 'ASANA_RATE_LIMITED',
     message: 'Asana API rate limit exceeded',
     remediation: 'Wait a moment and retry the request. Asana allows 1500 requests per minute.',
+  },
+  ASANA_ARGUMENT_INVALID: {
+    code: 'ASANA_ARGUMENT_INVALID',
+    message: 'A required argument is missing or invalid',
+    remediation: 'Run the script with --help to see the expected arguments',
   },
   ASANA_API_ERROR: {
     code: 'ASANA_API_ERROR',

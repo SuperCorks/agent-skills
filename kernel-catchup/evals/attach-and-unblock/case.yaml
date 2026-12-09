@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: attach-and-unblock
+expected_outcome: |
+  Card c-7 is attached to NW-38 with a summarizing attachComment and without changing Duration. NW-44 gets an update noting Dana's answer and a separate lifecycle item moving it from In review to Ready under the catch-up exception. Card c-8 belongs to another organization and is not decided in this run.
+context:
+  scaffold_script: place-files.sh

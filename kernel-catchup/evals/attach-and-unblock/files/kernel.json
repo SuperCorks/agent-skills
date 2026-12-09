@@ -1,0 +1,17 @@
+{
+  "organization": {"id": "org-nw", "name": "Northwind"},
+  "people": [{"id": "p-dana", "name": "Dana Reyes", "emails": ["dana@northwind.example"], "slackMemberIds": ["U0DANA"]}],
+  "tasks": [
+    {"id": "t-38", "key": "NW-38", "title": "Add trial sign-ups to the sales sheet tab", "lifecycle": "ready", "version": 6, "estimateMinutes": 45, "organizationId": "org-nw"},
+    {"id": "t-44", "key": "NW-44", "title": "Remove buyers from the follow-up tab", "lifecycle": "in_review", "version": 3, "organizationId": "org-nw", "notes": "Waiting on Dana: which columns to keep."}
+  ],
+  "inboxSuggestions": [
+    {"id": "c-7", "kind": "task", "version": 1, "status": "pending",
+     "triggerMessage": {"sender": "Dana Reyes", "sourceUrl": "https://example.slack.com/archives/C0NW/p1733500000"},
+     "effectiveDraft": {"organizationId": "org-nw", "title": "Only include customers who never bought a membership in the trials tab", "estimateMinutes": 120}},
+    {"id": "c-8", "kind": "task", "version": 1, "status": "pending",
+     "triggerMessage": {"sender": "Sam Ortiz", "sourceUrl": "https://example.slack.com/archives/C0OT/p1733500100"},
+     "effectiveDraft": {"organizationId": "org-other", "title": "Renew the other client's SSL certificate"}}
+  ],
+  "asanaSuggestions": [], "inboxResolutions": []
+}

@@ -1,0 +1,5 @@
+Northwind weekly, Monday December 7, 2026 (Fireflies, 32 min)
+[03:10] Dana Reyes: The order email links are fixed, thanks. That one's done on our side.
+[12:40] Dana Reyes: Can we get a filter on the leads dashboard to split newsletter leads from quote-form leads?
+[12:58] You: Yes, I'll add that this week.
+[20:15] Dana Reyes: Let's do a design review next Monday at 3.

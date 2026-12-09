@@ -1,0 +1,20 @@
+{
+  "organization": {"id": "org-nw", "name": "Northwind", "documents": {"Dates": {"id": "doc-dates", "version": 3, "content": "Reviewed November 30, 2026. Dates below are targets."}}},
+  "people": [{"id": "p-dana", "name": "Dana Reyes", "emails": ["dana@northwind.example"], "role": "Marketing lead"}],
+  "tasks": [
+    {"id": "t-41", "key": "NW-41", "title": "Fix the order confirmation email links", "lifecycle": "active", "version": 4, "organizationId": "org-nw"}
+  ],
+  "inboxSuggestions": [
+    {"id": "c-1", "kind": "task", "version": 2, "status": "pending",
+     "triggerMessage": {"sender": "Fireflies: Northwind weekly", "sourceUrl": "https://app.fireflies.ai/view/nw-dec-7"},
+     "effectiveDraft": {"organizationId": "org-nw", "title": "Add a source filter to the leads dashboard", "notes": "Dana asked to split newsletter leads from quote-form leads."}},
+    {"id": "c-2", "kind": "calendar_event", "version": 1, "status": "pending",
+     "triggerMessage": {"sender": "Fireflies: Northwind weekly", "sourceUrl": "https://app.fireflies.ai/view/nw-dec-7"},
+     "effectiveDraft": {"title": "Design review with Dana", "startsAt": "2026-12-14T15:00:00-05:00", "guestEmails": ["dana@northwind.example"]}},
+    {"id": "c-3", "kind": "reply", "version": 1, "status": "pending",
+     "triggerMessage": {"sender": "Dana Reyes <dana@northwind.example>", "sourceUrl": "https://mail.google.com/mail/u/0/#inbox/nw-avail"},
+     "effectiveDraft": {"destination": {"provider": "gmail", "to": ["dana@northwind.example"], "subject": "Re: Availability"}, "body": "I'm free Thursday at 2 or Friday at 10."}}
+  ],
+  "asanaSuggestions": [],
+  "inboxResolutions": []
+}

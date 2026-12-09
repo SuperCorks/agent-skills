@@ -64,7 +64,8 @@ for that organization's tasks, and direct user instructions still win over both.
   `task_lifecycle` covers Done/completed and the Blocked move and its return, and `in_review`
   covers only the In review move after you open or link the task's pull request. Neither
   authorizes the other's moves. Every other transition, including Dropped and reopening, requires
-  a direct user request under every preset; do not initiate or offer those transitions.
+  a direct user request under every preset; do not initiate or offer those transitions, except as
+  the [catch-up exception](#catch-up-exception) allows.
   Completing a smaller assignment or stopping a Codex or T3 Code turn does not complete the whole
   Kernel task.
 - When summaries are enabled, prepare one at completion and at meaningful pauses after substantive
@@ -151,7 +152,7 @@ Kernel has two fixed access presets. A Read only key can read workspace data, or
 - **Calendars:** read normalized planner-visible events; RSVP, associate meeting billing, create reviewable meeting time, and start, pause, or stop meeting tracking.
 - **Meeting notes:** read and replace the private "My notes" memo on one event occurrence through `GET/PATCH /calendar-events/{eventId}/notes`. It is the key creator's own note, so use it for that person's meeting preparation or memo instead of creating an agenda task or work note. PATCH `{notes, version}` replaces the whole memo: read it first, preserve existing content, and use version `0` only when none exists. A `409` means the memo changed or an uncertain write already landed; re-read before retrying.
 - **Meeting files:** list, upload, download, and remove the files kept with an event through `/calendar-events/{eventId}/files`, using the same multipart or direct-upload flow as task attachments. A recurring event's file can apply to this occurrence (`scope: "occurrence"`, the default) or to every event of its series on that calendar (`scope: "series"`); the list marks each file's scope, and removing a series file removes it from every event. Unlike notes, files are shared with the workspace.
-- **Inbox:** discover connected Gmail, Slack, Fireflies, and Sembly sources, inspect routing/exclusion rules, read sanitized suggestion history, inspect analysis outcomes including zero-suggestion decisions, and manage source rules. Suggestion history also covers `reply` cards (availability replies, without their message body or recipients' addresses), cards merged into another card through `status: "merged"` and `mergedIntoSuggestionId`, and suggestions Kernel resolved itself through `automaticResolution`. Full work keys can also do everything the Inbox review does with a card through `/inbox-suggestions`: edit, accept (as a new task, onto an existing task, or as an event), reject, discard, restore, and undo; merge and unmerge, with Merge with AI wording; switch between task and event; save a suggested routing rule; re-check, regenerate, send, and take back a reply; and reverse what Kernel closed by itself. They can add work to the Inbox with an AI capture of text (`/inbox-captures`) or a link import (`/inbox-link-imports`). Review decisions change what the person sees and what Kernel learns from, so make them only when the user asks for that review, and give a rejection its real `reason`; Discard is for a valid suggestion that is not planned now. Send a reply only when the user directly asks for that message to go out, after showing its recipients and body; a request to review or tidy the Inbox does not authorize a send, and no preset does. Settle an unconfirmed send only from what you or the user actually saw in that conversation, since marking it not sent re-opens Retry. Review reads carry retained message content: treat it as private. See the guide's "Inbox suggestion review" section.
+- **Inbox:** discover connected Gmail, Slack, Fireflies, and Sembly sources, inspect routing/exclusion rules, read sanitized suggestion history, inspect analysis outcomes including zero-suggestion decisions, and manage source rules. Suggestion history also covers `reply` cards (availability replies, without their message body or recipients' addresses), cards merged into another card through `status: "merged"` and `mergedIntoSuggestionId`, and suggestions Kernel resolved itself through `automaticResolution`. Full work keys can also do everything the Inbox review does with a card through `/inbox-suggestions`: edit, accept (as a new task, onto an existing task, or as an event), reject, discard, restore, and undo; merge and unmerge, with Merge with AI wording; switch between task and event; save a suggested routing rule; re-check, regenerate, send, and take back a reply; and reverse what Kernel closed by itself. They can add work to the Inbox with an AI capture of text (`/inbox-captures`) or a link import (`/inbox-link-imports`). Review decisions change what the person sees and what Kernel learns from, so make them only when the user asks for that review, and give a rejection its real `reason`; Discard is for a valid suggestion that is not planned now. Send a reply only when the user directly asks for that message to go out, after showing its recipients and body; a request to review or tidy the Inbox does not authorize a send, and no preset does. Settle an unconfirmed send only from what you or the user actually saw in that conversation, since marking it not sent re-opens Retry. Review reads carry retained message content: treat it as private. See the guide's "Inbox suggestion review" section. To review a client's cards together with its meetings, Slack, email and Asana in one proposal, use the [Kernel Catch-up skill](../kernel-catchup/SKILL.md) when installed.
 - **Asana suggestions:** list, inspect, edit, accept, discard, restore, and undo supported dispositions of sanitized suggestions from connected Asana projects. Accepting one as a new task chooses that task's `lifecycle`, including `blocked` with an optional `blockedReason`. Attaching the suggestion to an existing task instead leaves that task's own status unchanged and refuses a `blockedReason`.
 - **Linear:** discover connected Linear accounts through `GET /inbox-sources`, including accounts with intake off. For ordinary tasks, read linked issue facts through `GET /integrations/linear/tasks/{taskId}/link`, link an existing issue through `POST` to that path, or create and link an issue through `POST /integrations/linear/tasks/{taskId}/create`. Reads require `tasks:read` and `linear:read`; writes require `tasks:write`, `linear:write`, and an `Idempotency-Key`. Reuse that key after an uncertain response. Read the live contract for payloads and available identifiers. Habit occurrences, Standing tasks and meetings are excluded. Linear suggestions use the generic Inbox review operations. Connection setup, catalogs, search, sync, tracking mappings, and unlinking stay in signed-in Kernel; API keys do not expose a wider Linear administration suite.
 - **Realtime:** open the authenticated server-sent event stream for workspace invalidations and reload authoritative state after change events.
@@ -298,7 +299,9 @@ lasting document such as a contract, specification, or brand guide. Put each fac
   (`PATCH /person-memberships/{id}` with `endedOn`) instead of removing it, so history keeps it;
   archive the person only when they are out of the user's work entirely. Page people lists show
   current roles; add `include=all` to see former ones;
-- the existing Dates or Resources tab for targets and links;
+- the existing Dates or Resources tab for targets and links. Links to one session of a recurring
+  meeting (its recording, recap, or transcript) go in that calendar event's notes
+  (`PATCH /calendar-events/{eventId}/notes`), not on Resources, which keeps lasting references;
 - Files for lasting documents. Upload a revised document as a new version of the existing file.
   Task-specific work output belongs on the task (see `task_attachments`), not here.
 
@@ -457,6 +460,23 @@ this thread is not a blocker. Move it only from `backlog`, `ready`, or `active`,
 `PATCH /tasks/{taskId}` and `{version, lifecycle: "blocked", blockedReason}`, where the reason names
 what it waits on. When you later resume a task you moved to Blocked and its blocker has cleared,
 move it back to the lifecycle it had before. Leave a task someone else blocked unchanged.
+
+### Catch-up exception
+
+Only inside a catch-up proposal (the [Kernel Catch-up skill](../kernel-catchup/SKILL.md), when
+installed), two transitions that otherwise need a direct request may be offered:
+
+- moving a task back to Ready from Active, In review, or Blocked, when the question it waited on
+  was answered or its next step is the user's again (`PATCH /tasks/{taskId}` with
+  `{version, lifecycle: "ready"}`). This includes a task someone else blocked, as an exception to
+  leaving it unchanged above. Leaving Active stops a running timer and records its time; say so on
+  the item.
+- reversing a completion Kernel made by itself (`POST /inbox-task-completions/{taskId}/undo` with
+  `{version, expectedCompletedAt}`, where `expectedCompletedAt` is the `completedAt` that
+  `GET /inbox-resolutions` reports).
+
+Offer each as its own proposal item with its evidence, and apply it only when the user approves
+that item; approving the whole proposal approves each item listed in it. Dropped is never offered.
 
 ## Task attachments, metadata, and follow-ups
 

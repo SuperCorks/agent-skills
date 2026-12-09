@@ -105,7 +105,23 @@ function normalizeOutput(task, comments, accountName) {
   };
 }
 
+/**
+ * Keep only comments created at or after a time
+ *
+ * @param {Object[]} rawStories - Raw comment stories
+ * @param {string} sinceIso - ISO 8601 date-time
+ * @returns {Object[]} Normalized comments, oldest first
+ */
+function commentsSince(rawStories, sinceIso) {
+  const since = Date.parse(sinceIso);
+  return (rawStories || [])
+    .filter(story => Date.parse(story.created_at) >= since)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .map(normalizeComment);
+}
+
 module.exports = {
+  commentsSince,
   normalizeTask,
   normalizeComment,
   normalizeOutput,

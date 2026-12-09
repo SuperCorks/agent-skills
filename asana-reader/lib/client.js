@@ -32,7 +32,7 @@ function createClient(asana, token) {
  * @param {Error} err - Error from Asana API
  * @throws {SkillError}
  */
-function handleAsanaError(err) {
+function handleAsanaError(err, notFoundCode = 'ASANA_TASK_NOT_FOUND') {
   const status = err.status || err.statusCode;
   const errorMessage = err.value?.errors?.[0]?.message || err.message;
 
@@ -41,10 +41,10 @@ function handleAsanaError(err) {
       throw new SkillError('ASANA_AUTH_INVALID', errorMessage);
     
     case 403:
-      throw new SkillError('ASANA_TASK_NOT_FOUND', 'Permission denied');
+      throw new SkillError(notFoundCode, 'Permission denied');
     
     case 404:
-      throw new SkillError('ASANA_TASK_NOT_FOUND', errorMessage);
+      throw new SkillError(notFoundCode, errorMessage);
     
     case 429:
       throw new SkillError('ASANA_RATE_LIMITED');
@@ -103,6 +103,87 @@ async function getTask(client, taskGid) {
 }
 
 /**
+ * Retry one Asana request when it hits the rate limit (HTTP 429).
+ * Waits for the provider's Retry-After header when present, else 60 seconds.
+ *
+ * @param {() => Promise<any>} call - Makes the request; called again on each retry
+ * @param {Object} [options]
+ * @param {number} [options.tries=3] - Total attempts
+ * @param {(ms: number) => Promise<void>} [options.sleep] - Wait function (tests)
+ * @returns {Promise<any>}
+ */
+async function withRateLimitRetry(call, options = {}) {
+  const tries = options.tries ?? 3;
+  const sleep = options.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call();
+    } catch (err) {
+      const status = err.status || err.statusCode;
+      if (status !== 429 || attempt >= tries) throw err;
+      const header = err.response?.headers?.['retry-after'];
+      const seconds = Number.parseInt(header, 10);
+      await sleep((Number.isFinite(seconds) && seconds > 0 ? seconds : 60) * 1000);
+    }
+  }
+}
+
+/**
+ * Follow an SDK collection's pages. Each page request is retried on its own
+ * when rate limited, so a retry resumes from the same cursor.
+ *
+ * @param {Object} firstPage - First page returned by the SDK (has data and nextPage())
+ * @param {number} maxPages - Stop after this many pages
+ * @param {Object} [retryOptions] - Passed to withRateLimitRetry
+ * @returns {Promise<{items: Object[], truncated: boolean}>}
+ */
+async function collectPages(firstPage, maxPages, retryOptions) {
+  const items = [];
+  let page = firstPage;
+  let pages = 0;
+  while (page && Array.isArray(page.data) && page.data.length > 0) {
+    items.push(...page.data);
+    pages += 1;
+    const nextPage = page._response ? page._response.next_page : page.next_page;
+    if (!nextPage || typeof page.nextPage !== 'function') {
+      return { items, truncated: false };
+    }
+    if (pages >= maxPages) {
+      return { items, truncated: true };
+    }
+    const current = page;
+    page = await withRateLimitRetry(() => current.nextPage(), retryOptions);
+  }
+  return { items, truncated: false };
+}
+
+/**
+ * Get comments (stories) for a task, following pagination
+ *
+ * @param {Object} client - Client from createClient
+ * @param {string} taskGid - Task GID
+ * @param {Object} [options]
+ * @param {number} [options.maxPages=20] - Stop after this many pages of 100 stories
+ * @returns {Promise<{comments: Object[], truncated: boolean}>}
+ * @throws {SkillError}
+ */
+async function getTaskCommentPages(client, taskGid, options = {}) {
+  const maxPages = options.maxPages ?? 20;
+  try {
+    const first = await withRateLimitRetry(() => client.stories.getStoriesForTask(taskGid, {
+      limit: 100,
+      opt_fields: 'text,created_at,created_by,created_by.name,type,resource_subtype',
+    }));
+    const { items, truncated } = await collectPages(first, maxPages);
+    const comments = items.filter(s => s.type === 'comment' || s.resource_subtype === 'comment_added');
+    return { comments, truncated };
+  } catch (err) {
+    if (err instanceof SkillError) throw err;
+    handleAsanaError(err);
+  }
+}
+
+/**
  * Get comments (stories) for a task
  * 
  * @param {Object} client - Client from createClient
@@ -111,20 +192,8 @@ async function getTask(client, taskGid) {
  * @throws {SkillError}
  */
 async function getTaskComments(client, taskGid) {
-  try {
-    const result = await client.stories.getStoriesForTask(taskGid, {
-      opt_fields: 'text,created_at,created_by,created_by.name,type,resource_subtype',
-    });
-
-    // Get all stories from result.data
-    const allStories = result.data || [];
-
-    // Filter to only comments
-    return allStories.filter(s => s.type === 'comment' || s.resource_subtype === 'comment_added');
-  } catch (err) {
-    if (err instanceof SkillError) throw err;
-    handleAsanaError(err);
-  }
+  const { comments } = await getTaskCommentPages(client, taskGid);
+  return comments;
 }
 
 /**
@@ -195,9 +264,41 @@ async function getProjects(client, workspaceGid, options = {}) {
   }
 }
 
+/**
+ * List a project's tasks modified since a time, following pagination
+ *
+ * @param {Object} client - Client from createClient
+ * @param {string} projectGid - Project GID
+ * @param {string} sinceIso - ISO 8601 date-time
+ * @param {Object} [options]
+ * @param {number} [options.maxPages=10] - Stop after this many pages of 100
+ * @returns {Promise<{tasks: Object[], truncated: boolean}>}
+ * @throws {SkillError}
+ */
+async function getTasksModifiedSince(client, projectGid, sinceIso, options = {}) {
+  const maxPages = options.maxPages ?? 10;
+  try {
+    const first = await withRateLimitRetry(() => client.tasks.getTasks({
+      project: projectGid,
+      modified_since: sinceIso,
+      limit: 100,
+      opt_fields: TASK_OPT_FIELDS,
+    }));
+    const { items, truncated } = await collectPages(first, maxPages);
+    return { tasks: items, truncated };
+  } catch (err) {
+    if (err instanceof SkillError) throw err;
+    handleAsanaError(err, 'ASANA_PROJECT_NOT_FOUND');
+  }
+}
+
 module.exports = {
+  collectPages,
   createClient,
+  withRateLimitRetry,
+  getTasksModifiedSince,
   getTask,
+  getTaskCommentPages,
   getTaskComments,
   searchTasks,
   getWorkspaces,

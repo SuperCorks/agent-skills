@@ -82,7 +82,49 @@ function outputError(error) {
   process.exit(1);
 }
 
+/**
+ * Check that year, month and day name a real calendar date (no rollover)
+ * @param {string} y
+ * @param {string} m
+ * @param {string} d
+ * @returns {boolean}
+ */
+function isCalendarDate(y, m, d) {
+  const date = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  return date.getUTCFullYear() === Number(y)
+    && date.getUTCMonth() === Number(m) - 1
+    && date.getUTCDate() === Number(d);
+}
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:[zZ]|[+-](\d{2}):?(\d{2}))$/;
+
+/**
+ * Parse a --since value: an ISO date-time with an offset, or a YYYY-MM-DD date (read as UTC midnight)
+ * @param {string | boolean | undefined} value
+ * @returns {string | null} ISO 8601 string, or null when invalid
+ */
+function parseSince(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const text = value.trim();
+  const dateOnly = DATE_ONLY.exec(text);
+  if (dateOnly) {
+    const [, y, m, d] = dateOnly;
+    if (!isCalendarDate(y, m, d)) return null;
+    return new Date(Date.UTC(Number(y), Number(m) - 1, Number(d))).toISOString();
+  }
+  const dateTime = DATE_TIME.exec(text);
+  if (!dateTime) return null;
+  const [, y, m, d, hh, mm, ss = '00', oh = '00', om = '00'] = dateTime;
+  if (!isCalendarDate(y, m, d)) return null;
+  if (Number(hh) > 23 || Number(mm) > 59 || Number(ss) > 59) return null;
+  if (Number(oh) > 23 || Number(om) > 59) return null;
+  const time = Date.parse(text);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
 module.exports = {
+  parseSince,
   parseArgs,
   printHelp,
   outputJson,

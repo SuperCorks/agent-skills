@@ -1,0 +1,4 @@
+interface:
+  display_name: "Kernel Catch-up"
+  short_description: "Reconcile a client's sources and Inbox into one Kernel proposal"
+  default_prompt: "Use $kernel-catchup to catch Kernel up for this client since the last catch-up: read every source, decide the pending Inbox cards, and show me one numbered proposal before writing anything."
