@@ -23,6 +23,7 @@ The request does not cover:
 - Messages to people, such as replies to human reviewers, Slack, or email. Draft them and leave the send to the user.
 - Production: manual deploys, migrations on hosted databases, secrets, provider settings, publishing a Lovable app.
 - Deleting data, closing PRs, retargeting a base, force-pushing any other branch, or bypassing branch protection.
+- Merges and promotions in a Kernel organization whose autonomy contract answers `off` or `ask` for them. The contract decides those, not this request; see the `kernel` skill.
 
 ## Testing permission
 
@@ -126,6 +127,8 @@ Full confidence means all of these are true on the latest commit:
 - The branch contains the latest base commit, and GitHub reports the PR as mergeable.
 
 Right before merging, run `git fetch` and read the PR again. If the base moved, update the branch and wait for green again. Merge with the method from "Branch workflow". If the repo uses a merge queue or auto-merge, stay until GitHub reports the PR as merged. Merge through branch protection as configured. Never use `--admin` or other bypasses. You can ignore automated reviews that ask for "needs human review" when you have high confidence in your changes.
+
+If Kernel's merge gate refuses the merge or a release command, nothing ran and Kernel already raised a card. It is a stop, not a failure to fix: don't retry, rephrase, split, or work around the command. Follow the `kernel` skill's refusal steps, then ask through the question tool with the refusal's link, saying Kernel is waiting for Allow once. When the user says it was pressed, run the command again in the exact form the refusal names.
 
 ## Waiting
 
