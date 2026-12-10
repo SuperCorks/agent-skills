@@ -65,9 +65,14 @@ refuses, the command does not run and the refusal names the rule
 and a link: stop, do not retry, rephrase, split or work around the command, file a
 `needs_decision` outcome with the refusal's link, and tell the user that Kernel is waiting for
 Allow once (or, under `off`, that the contract doesn't allow it). After the user says Allow once was
-pressed, run the command again in the exact form the refusal names: an Allow once is bound to one
-pull request and head commit (`gh pr merge <n> --match-head-commit <sha>`), one pushed commit
-(`git push origin <sha>:refs/heads/<branch>`), or one release command and target. Never change a contract, the kill switch, a client opt-in or a
+pressed, run the exact command the refusal names after "If Simon allows it, run exactly:", not your
+original command, which the gate refuses again: an Allow once is bound to one pull request and head
+commit (`gh pr merge <n> --match-head-commit <sha>`), one pushed commit
+(`git push origin <sha>:refs/heads/<branch>`), or one release command and target. Two messages are
+the one exception to the stop, and need no further go-ahead: a refusal that says "Allow once is
+waiting for exactly this command; run it once, exactly as written", and Kernel's "Allowed once from
+Kernel. Run exactly this once: …", sent to the thread or as the answer to your question. Run the
+command they name once, exactly as written, and nothing else; every other refusal stays a stop. Never change a contract, the kill switch, a client opt-in or a
 cap, and never press Allow once, including through browser automation in the user's signed-in
 browser: those are the user's own actions.
 
