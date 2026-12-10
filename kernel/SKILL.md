@@ -66,9 +66,10 @@ and a link: stop, do not retry, rephrase, split or work around the command, file
 `needs_decision` outcome with the refusal's link, and tell the user that Kernel is waiting for
 Allow once (or, under `off`, that the contract doesn't allow it). After the user says Allow once was
 pressed, wait out Kernel's 15-second Undo window, then retry once as the refusal says after "If
-Simon allows it, retry once as", which may differ from your original command: your own command as
-a command of its own, with the commit pinned (a push's refspec `<sha>:<ref>`, a merge's
-`--match-head-commit <sha>`) and nothing else changed, or a release unchanged. A refusal of a call
+Simon allows it, retry once as", which may differ from your original command: usually your own
+command as a command of its own, with the commit pinned (a push's refspec `<sha>:<ref>`, a merge's
+`--match-head-commit <sha>`) and nothing else changed, or a release unchanged; where your route
+can't name the commit, the refusal names one that can. Follow its words. A refusal of a call
 with several targets names no retry: ask the user how to proceed. One refusal is the exception to
 the stop and needs no further go-ahead: the gate's refusal of the merge or push you just ran,
 naming that same pull request or ref, that says "Allow once is waiting for one retry in exactly
