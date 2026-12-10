@@ -93,6 +93,7 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 | [sembly](sembly) | Search Sembly meetings by title or spoken content, read minutes, key items, and tasks through the MCP token, and export timestamped transcripts from the signed-in web app |
 | [serena-context](serena-context) | Use Serena for exact semantic code retrieval, references, diagnostics, and worktree-safe project switching |
 | [session-reflect](session-reflect) | Review a session transcript with parallel reviewers and propose approved, durable edits to skills or agent rules |
+| [shopify-app-store-submission](shopify-app-store-submission) | Get a public Shopify app through App Store review: distribution choice, reviewer-proof install and demo paths, listing and automated checks, screencast, and paused reviews |
 | [skills-browser](skills-browser) | Find useful Agent Skills in curated public skill repositories for a user query |
 | [skills-installer](skills-installer) | Install, update, list, or remove skills and subagents with the installer CLI in non-interactive mode |
 | [slack-reader](slack-reader) | Read Slack messages by permalink URL, including thread replies and resolved user mentions |
