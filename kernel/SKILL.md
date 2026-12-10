@@ -37,10 +37,35 @@ setting when no `kernel:` block applies, defaults to `ask`. Set `off` explicitly
 from offering an action. Direct user instructions override a preset for the requested action. The
 skill defines the behavior; `AGENTS.md` selects it.
 
-Kernel is adding per-organization standing answers (the autonomy contract) that use these same
-setting names. Once Kernel serves one for a task's organization, its settings win over `AGENTS.md`
-for that organization's tasks, and direct user instructions still win over both. Until then,
-`AGENTS.md` is the only source.
+An organization can hold an **autonomy contract**: Kernel's standing answers for its work, using
+these same setting names. When the task's organization has one, the contract replaces `AGENTS.md`
+for that organization's tasks (an answer the contract leaves unset is `ask`); without one,
+`AGENTS.md` stays the source. Direct user instructions still win over both, except for merges and
+promotions (below). Find the contract from:
+
+- the handoff YAML's `organization.autonomyContract` link, read with your API key;
+- for a thread started outside Kernel, `GET /api/v1/organizations/{organizationId}/autonomy-contract`
+  for the task you link or work on;
+- with no task, `GET /api/v1/autonomy-contracts?repository=owner/name` for the repository you work
+  in (`data: null` means no contract applies).
+
+Each answer reports its `source`; `no_contract` means follow `AGENTS.md`. Read the contract once at
+the start of the work, not before every action. The contract also names a browser profile and
+Google account for login hand-offs and the reviewers to use by risk; follow them when present.
+
+**Merges and promotions** (a merge into a staging branch, a push or merge to a deploy branch, or a
+release command, as the contract's repositories define them) are the contract's to decide, never
+the conversation's: an in-thread "merge it" or a full-send request is not permission for them in an
+organization whose contract answers `off` or `ask`. Kernel's merge gate checks them before they
+run on machines where `krnl` has installed it; elsewhere, don't run them under `off`, and under
+`ask` run them only after the user answers a question that names the exact command. When the gate
+refuses, the command does not run and the refusal names the rule
+and a link: stop, do not retry, rephrase, split or work around the command, file a
+`needs_decision` outcome with the refusal's link, and tell the user that Kernel is waiting for
+Allow once (or, under `off`, that the contract doesn't allow it). After the user says Allow once was
+pressed, run the same command again. Never change a contract, the kill switch, a client opt-in or a
+cap, and never press Allow once, including through browser automation in the user's signed-in
+browser: those are the user's own actions.
 
 | Setting | `off` | `ask` | `yolo` |
 | --- | --- | --- | --- |
