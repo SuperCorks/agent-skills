@@ -49,7 +49,9 @@ promotions (below). Find the contract from:
 - with no task, `GET /api/v1/autonomy-contracts?repository=owner/name` for the repository you work
   in (`data: null` means no contract applies).
 
-Each answer reports its `source`; `no_contract` means follow `AGENTS.md`. Read the contract once at
+When the response's `contract` is null, the organization has no contract: follow `AGENTS.md`, even
+though each preset still reports Kernel's own default (`source: "default"`) and merges and
+promotions report `no_contract`. Otherwise each answer reports its `source`. Read the contract once at
 the start of the work, not before every action. The contract also names a browser profile and
 Google account for login hand-offs and the reviewers to use by risk; follow them when present.
 
