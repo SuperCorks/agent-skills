@@ -27,10 +27,11 @@ You are the lead reviewer, not an aggregator. Reviewers saw a diff and an intent
 | Bucket | Meaning | Severity | Action |
 | --- | --- | --- | --- |
 | Act on | Real correctness, security, or maintainability problem given the actual goal; would block a real PR | `blocker`, or `warning` with a concrete cost | Fix this pass |
-| Consider | Legitimate, but unclear it outweighs the cost right now | `warning` | Fix if cheap and clearly right; otherwise report the trade-off |
+| Consider | Legitimate, but unclear it outweighs the cost right now | `warning` | Follow-up; fix now only if it is a line or two in code the diff already touches |
 | Noted | Valid but not actionable now: context-dependent, premature, or low impact | `nit` | List briefly |
 | Dismissed | Wrong, nitpicky, or missing context | none | Report with a one-line reason |
 
+- Act on is for material problems: a real bug, a security or data risk, a user-visible regression, missing proof, or a maintenance cost with a concrete payoff to fix now. Minor findings become follow-ups or Noted, even when they are right.
 - More than five Act on items usually means you are not filtering hard enough. Re-check each against the filters before fixing.
 - Keep Dismissed in the report with its reasons. It lets the user override you where they disagree.
 - In later passes, a finding the decision record already dismissed or deferred comes back only with new evidence.

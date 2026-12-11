@@ -1,13 +1,13 @@
 ---
 name: full-stop
-description: Take a change from its current state to a pull request that is ready for the user to merge, with nobody watching. Same workflow as full-send (finish, prove, review, file, babysit), but never merge. Use when the user says "full stop", including a closing "Full stop." on a change request. Not for unattended delivery through merge (full-send) or for babysitting an existing PR on its own (pr-babysit).
+description: Take a change from its current state to a pull request that is ready for the user to merge, with nobody watching. Same workflow as full-send (finish, open a draft PR, review, prove, babysit), but never merge. Use when the user says "full stop", including a closing "Full stop." on a change request. Not for unattended delivery through merge (full-send) or for babysitting an existing PR on its own (pr-babysit).
 ---
 
 # Full Stop
 
 Do the same work as `full-send`, but stop with the PR ready for the user to merge. Never merge it.
 
-Read [full-send](../full-send/SKILL.md) and follow it: its workflow, branch workflow and worktree rule, proof, reviewable PR, review with its review trio, babysitting, waiting, Kernel, and asking rules. A "full stop" request authorizes that work without a separate "full send" request. That includes full-send's testing permission: a "full stop" is the permission for the test methods Proof needs, even when a project file says to ask first. Its merge permission does not apply. The overrides below take precedence.
+Read [full-send](../full-send/SKILL.md) and follow it: its workflow, branch workflow and worktree rule, proof, reviewable PR, review with its reviewers and pass rules, babysitting, waiting, Kernel, and asking rules. A "full stop" request authorizes that work without a separate "full send" request. That includes full-send's testing permission: a "full stop" is the permission for the test methods Proof needs, even when a project file says to ask first. Its merge permission does not apply. The overrides below take precedence.
 
 ## No merging
 
@@ -21,7 +21,7 @@ In a Lovable-managed repo, pushing to the connected branch is the merge. Follow 
 
 Use full-send's merge gate as the readiness check. Replace its merge, wrap-up, and report steps with a handoff. Proof and review must cover the final diff: recheck behavior changes and meaningful conflict fixes before the handoff. The user decides from this PR, so its before and after screenshots, video recordings, and similar proof must match the final head.
 
-Fetch the base and read the live PR: head, base, checks, reviews, and mergeability. Confirm it is open, not a draft, and not set to merge without the user. If someone else merged it, report that instead.
+Fetch the base and read the live PR: head, base, checks, reviews, and mergeability. Confirm it is open, marked ready (full-send's step 5), and not set to merge without the user. If someone else merged it, report that instead.
 
 - **Ready to merge:** the merge gate passes. Leave the PR open and unmerged. If a prerequisite outside the grant must happen first (for example a production environment variable the change reads), say "ready to merge once" it is done and list it as required; do not stop to ask about it.
 - **Waiting for required approval:** only a required human approval remains. Confirm that this is the actual blocker.
@@ -35,10 +35,10 @@ In T3 Code, call `unwatch_pull_request` before the handoff or a question if you 
 - The PR link, the final head, the worktree path if you made one, and the verdict: ready to merge, waiting for approval, or blocked.
 - Asked but not built: each ask from full-send's ledger that was deferred or dropped, with the reason and whether its follow-up was filed or proposed, and requests raised by others left out of scope.
 - For a native app or UI shipped to more than one client, each shipped platform as verified or not verified.
-- Prerequisites outside the grant that must happen before merging (for example a production environment variable the change reads), marked as required, and optional steps you could do, offered as one yes/no question.
+- Prerequisites outside the grant that must happen before merging (for example a production environment variable the change reads), marked as required, and optional steps you could do, listed as proposals rather than a question.
 - Whether the PR is still open and unmerged, and any auto-merge or merge-queue change you made.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
-- The reviews: `pre-pr-review` passes and verdict, or why you skipped it, the route each reviewer of the trio ran on, and bot findings fixed or dismissed with reasons.
+- The reviews: `pre-pr-review` passes and verdict, or why you skipped it, the instance each reviewer ran on, reviewers skipped and why, findings left as follow-ups, and bot findings fixed or dismissed with reasons.
 - Each decision you made for the user, and the risks that remain.
 - Kernel actions you took, and the ones you are proposing.
 - Follow-ups you declined to fold into this PR.
