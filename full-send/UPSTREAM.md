@@ -15,7 +15,7 @@ Upstream's skills were swapped for local ones:
 
 | tstack | Here |
 | --- | --- |
-| `sol-loop` (a GPT Sol reviewer in a loop) | `pre-pr-review` (at most three passes), run on every diff except documentation-only and inert configuration changes, with a Claude Fable 5.2, GPT-6.2 Astra, and Gemini 4 Neon reviewer trio at `xhigh` in place of its session-model reviewers |
+| `sol-loop` (a GPT Sol reviewer in a loop) | `pre-pr-review`, run on every diff except documentation-only and inert configuration changes, with GPT-6.2 Astra and Claude Fable 5.2 at `xhigh` in place of its session-model reviewers, plus Gemini 4 Neon for high-risk diffs (see the 2026-12-11 entry below) |
 | `file-pr` | `github-pr-formatting` |
 | `babysit-pr` and its `pr-wait` script | `pr-babysit` (threads through `address-pr-comments`), with T3's `watch_pull_request` when it is available |
 | `leaving-pr-comments` | `github-pr-formatting` comment patterns and `my-voice` |
@@ -37,6 +37,12 @@ Local additions:
 - A "Review pair" section (2026-11-10): `pre-pr-review` runs with Claude Fable 5.2 and GPT-6 Astra, both at `xhigh` and never in fast mode. Both launch with pinned settings rather than as plain native sub-agents: Astra runs use the standard Codex tier, which `agent-orchestrator` pins because the user's Codex config defaults to the Fast tier, and CLI Fable runs set `CLAUDE_CODE_DISABLE_FAST_MODE=1` and `CLAUDE_CODE_NO_MODEL_FALLBACK=1`. The lead confirms the model that answered.
 - The Astra reviewer moved from GPT-6 Astra to GPT-6.2 Astra (`gpt-6.2-astra`) on 2026-11-18.
 - Gemini 4 Neon (`gemini-4-neon` at `xhigh` thought level) joined Fable and Astra on 2026-11-20, turning the review pair into a review trio.
+- Speed pass (2026-12-11), from a review of 91 full-send and full-stop runs (Nov 26 to Dec 11) where the review loop took a median 65 minutes, mostly idle, and long unbounded waits caused the worst overruns:
+  - Reviewers: Astra and Fable by default, Neon only for high-risk diffs. A pass closes once Astra and one other report. Later passes review the fix delta with Astra plus the reviewers whose findings were fixed, and are skipped for copy, docs, tests, or dead code. Two passes, three for high-risk diffs.
+  - A reviewer whose provider hits a usage limit or fails is skipped, with no wait or substitute. The log searches that confirmed each reviewer's model were dropped.
+  - The PR opens as a draft before the review so CI overlaps it, and is marked ready after proof. Full proof runs once, after the review; tests between passes are targeted.
+  - Waits have exit rules: fetch before pushes, read `mergeStateStatus` after, no holding for checks that are not required, rerun hung jobs, liveness checks on long local jobs, a quoted rule before holding for a clock, and a deploy watch of at most 15 minutes.
+  - Optional steps outside the grant are listed as proposals, not asked as a closing question.
 
 The `full-stop` variant, which stops before the merge, is its own skill in `full-stop/`.
 
