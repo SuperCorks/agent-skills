@@ -73,7 +73,7 @@ If you cannot find a way to prove a change, you do not have full confidence. Ask
 
 When you run `pre-pr-review`, these reviewers replace its two reviewers on the session's model and its optional third. Its lenses, prompt, lead judgment, and stop rules stay; the pass rules below replace its loop.
 
-- **Astra:** GPT-6.2 Astra (`gpt-6.2-astra`) at `xhigh` reasoning. Every pass.
+- **Astra:** GPT-6.3 Astra (`gpt-6.3-astra`) at `xhigh` reasoning. Every pass.
 - **Fable:** Claude Fable 5.2 (`claude-fable-5-2`) at `xhigh` effort. Pass 1.
 - **Neon:** Gemini 4 Neon (`gemini-4-neon`) at `xhigh` thought level. Pass 1, only when the diff touches authentication, deletion, payments or pricing, migrations, personal data, or bulk data writes (a high-risk diff).
 
@@ -93,7 +93,7 @@ Each reviewer reads both lens files (correctness and quality) and tags each find
 ### In T3 Code
 
 - Use `delegate_task` with `role: "review"` and a `target` naming `model`, `providerInstanceId`, and `options`.
-- Astra: `gpt-6.2-astra` with `{reasoningEffort: "xhigh", serviceTier: "default"}`.
+- Astra: `gpt-6.3-astra` with `{reasoningEffort: "xhigh", serviceTier: "default"}`.
 - Fable: `claude-fable-5-2` with `{effort: "xhigh", ultracode: false}`.
 - Neon: `gemini-4-neon` with `{thought_level: "xhigh"}`.
 - Add `fastMode: false` wherever `orchestrator_capabilities` lists that option.
@@ -103,7 +103,7 @@ Each reviewer reads both lens files (correctness and quality) and tags each find
 ### Elsewhere
 
 - Use an awaited `agent-orchestrator` run with `--out-dir` inside `pre-pr-review`'s temp directory, so nothing lands in the repo.
-- Astra: `--engine codex --model gpt-6.2-astra --reasoning xhigh`. The helper pins Astra to the standard tier (`service_tier="default"`); never pass `--service-tier priority`.
+- Astra: `--engine codex --model gpt-6.3-astra --reasoning xhigh --service-tier default`. Pin the standard tier explicitly even when the helper does not recognize this version of Astra.
 - Fable: prefix the command with `CLAUDE_CODE_DISABLE_FAST_MODE=1 CLAUDE_CODE_NO_MODEL_FALLBACK=1` and pass `--engine claude --model claude-fable-5-2 --reasoning xhigh`.
 - Neon: `--engine antigravity --model gemini-4-neon --reasoning xhigh`.
 - In Claude Code, run each as a background command with a timeout above the helper's 45-minute ceiling. In Codex, start them in one foreground shell call with `&`, then `wait`, under a timeout above that ceiling, and read each run's manifest for its exit code.
