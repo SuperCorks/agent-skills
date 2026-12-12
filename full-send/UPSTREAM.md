@@ -15,7 +15,7 @@ Upstream's skills were swapped for local ones:
 
 | tstack | Here |
 | --- | --- |
-| `sol-loop` (a GPT Sol reviewer in a loop) | `pre-pr-review`, run on every diff except documentation-only and inert configuration changes, with GPT-6.2 Astra and Claude Fable 5.2 at `xhigh` in place of its session-model reviewers, plus Gemini 4 Neon for high-risk diffs (see the 2026-12-11 entry below) |
+| `sol-loop` (a GPT Sol reviewer in a loop) | `pre-pr-review`, run on every diff except documentation-only and inert configuration changes, with GPT-6.3 Astra and Claude Fable 5.2 at `xhigh` in place of its session-model reviewers, plus Gemini 4 Neon for high-risk diffs (see the 2026-12-11 entry below) |
 | `file-pr` | `github-pr-formatting` |
 | `babysit-pr` and its `pr-wait` script | `pr-babysit` (threads through `address-pr-comments`), with T3's `watch_pull_request` when it is available |
 | `leaving-pr-comments` | `github-pr-formatting` comment patterns and `my-voice` |
@@ -43,6 +43,7 @@ Local additions:
   - The PR opens as a draft before the review so CI overlaps it, and is marked ready after proof. Full proof runs once, after the review; tests between passes are targeted.
   - Waits have exit rules: fetch before pushes, read `mergeStateStatus` after, no holding for checks that are not required, rerun hung jobs, liveness checks on long local jobs, a quoted rule before holding for a clock, and a deploy watch of at most 15 minutes.
   - Optional steps outside the grant are listed as proposals, not asked as a closing question.
+- On 2026-12-11, all review passes moved to GPT-6.3 Astra (`gpt-6.3-astra`) with the same `xhigh` reasoning and an explicit standard service tier in T3 and CLI runs.
 
 The `full-stop` variant, which stops before the merge, is its own skill in `full-stop/`.
 
