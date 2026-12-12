@@ -1,0 +1,4 @@
+interface:
+  display_name: "Remote heylogin"
+  short_description: "Pair remote Chrome once and approve logins on Android"
+  default_prompt: "Use $remote-heylogin to sign in to the requested site in my paired remote Chrome browser with Android approval."
