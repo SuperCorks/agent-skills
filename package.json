@@ -6,6 +6,7 @@
     "validate": "node tools/validate-skills.mjs",
     "validate:changed": "node tools/validate-skills.mjs --changed",
     "validate:installed": "skillland check --installed",
+    "refresh:spark": "node tools/refresh-spark.mjs",
     "lint": "npm run validate",
     "test": "node --test tools/*.test.mjs"
   },
