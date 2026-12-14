@@ -97,12 +97,14 @@ test('guide examples and remote links are ignored while real relative targets re
     '```bash', 'echo "![chart](chart.png)"', '```',
     '<!-- [comment](missing.md) -->',
     '', '    [indented example](missing.md)', '',
-    '[Web](https://example.org/) [contact](mailto:info@example.org) [anchor](#here)',
+    '[Web](https://example.org/) [contact](mailto:info@example.org) <info@example.org> [anchor](#here)',
     '[Site](/docs) [CDN](//example.org/logo) [Directory](../assets/)',
     '[Space](<../assets/a b.png>) ![Image](../assets/a%20b.png?raw=1#top "Caption")',
+    '[Version](../assets/v\\(1\\).png)',
     '[Go][guide]', '', '[guide]: ./guide.md',
   ].join('\n'));
   write('alpha/assets/a b.png', 'fixture');
+  write('alpha/assets/v(1).png', 'fixture');
   const result = run('--folder', 'alpha', '--json');
   assert.equal(result.status, 0, result.stdout);
   assert.doesNotMatch(result.stdout, /broken-links/);
