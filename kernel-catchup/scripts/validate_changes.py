@@ -3,7 +3,7 @@
 
 Usage: python3 validate_changes.py <changes.json> [--approved N1,S2,...]
 
-Prints one JSON document: {ok, errors, warnings, counts, applyOrder, notApplied}.
+Prints {ok, errors, warnings, counts, applyOrder, notApplied} and trackLayers for track edits.
 Exits 1 when there are errors, 2 on unreadable input. Offline; reads nothing else.
 
 The validator allowlists the fields of each item type, so a field Kernel adds later is refused
@@ -14,12 +14,14 @@ import argparse
 import json
 import re
 import sys
+from graphlib import CycleError, TopologicalSorter
 
 PREFIX = {
     "create_task": "N",
     "update_task": "U",
     "card": "S",
     "lifecycle": "L",
+    "track_edit": "T",
     "page_edit": "O",
     "people_edit": "O",
     "event_note": "O",
@@ -48,6 +50,8 @@ ITEM_KEYS = {
                   "blockedReason", "blockerCleared", "reverseAutoCompletion",
                   "expectedCompletedAt", "blockedByAgent", "priorLifecycle", "syncsTo",
                   "droppedReason"},
+    "track_edit": {"trackId", "trackVersion", "previousTaskIds", "name", "taskIds",
+                   "taskOrganizationIds", "edges", "inherited"},
     "page_edit": {"target", "targetId", "targetOrganizationId", "tab", "documentId",
                   "version", "newTabRequested", "change", "content"},
     "people_edit": {"personId", "personVersion", "createPerson", "patch", "membership",
@@ -63,7 +67,7 @@ STRING_FIELDS = {"type", "action", "cardKind", "provider", "reason", "from", "to
                  "cardTargetAction", "cardTargetTaskId", "cardId", "existingTaskId", "taskId",
                  "newTaskItem", "fromCard", "eventChange", "priorLifecycle", "lifecycle",
                  "targetId", "documentId", "eventId", "personId", "userInstruction",
-                 "userWords", "descriptionShown", "eventMatchEvidence"}
+                 "userWords", "descriptionShown", "eventMatchEvidence", "trackId", "name"}
 PERSON_PATCH_KEYS = {"contactMethods", "emails", "familiarity", "name", "notes", "phones",
                      "slackAccounts", "timezone", "worksAt"}
 PERSON_CREATE_KEYS = PERSON_PATCH_KEYS | {"memberships"}
@@ -93,7 +97,7 @@ CARD_ACTION_KEYS = {
 }
 EVENT_OWNERSHIP = {"kernel", "provider"}
 STRING_LIST_FIELDS = {"dependsOn", "userNamedFields", "applyFields", "guestsShown",
-                      "personOrganizationIds"}
+                      "personOrganizationIds", "taskIds", "previousTaskIds"}
 EVENT_CHANGES = {"time", "hold", "cancel"}
 ASANA_LISTING_SOURCE = "Kernel Asana suggestions"
 EVENT_CHANGE_WORDS = {"time": ("move", "time", "reschedul"), "hold": ("hold", "tentative"),
@@ -136,6 +140,7 @@ PHASE = {
     "create_task": 30,
     "update_task": 40,
     "lifecycle": 50,
+    "track_edit": 55,
     "page_edit": 60, "people_edit": 60,
     "event_note": 70,
 }
@@ -178,11 +183,14 @@ class Checker:
         self.items = []
         self.valid = []  # items that passed the common checks
         self.by_id = {}
+        self.track_layers = {}
+        self.track_targets = {}
         self.checkers = {
             "create_task": self.check_create_task,
             "update_task": self.check_update_task,
             "card": self.check_card,
             "lifecycle": self.check_lifecycle,
+            "track_edit": self.check_track_edit,
             "page_edit": self.check_page_edit,
             "people_edit": self.check_people_edit,
             "event_note": self.check_event_note,
@@ -692,6 +700,101 @@ class Checker:
         if item.get("syncsTo"):
             self.warn(item_id, f"this move syncs to {item['syncsTo']}; say so on the item's line")
 
+    def check_track_edit(self, item):
+        """One final ordered membership and graph per track, including inherited requirements."""
+        item_id = item["id"]
+        previous = item.get("previousTaskIds", [])
+        if "name" in item:
+            name = item["name"]
+            if not nonempty_str(name) or len(name) > 80 or any(
+                    key in item for key in ("trackId", "trackVersion", "previousTaskIds")):
+                self.err(item_id, "a new track needs a name (1–80 characters) and no existing track fields")
+                return
+            target = ("new", name.strip().casefold())
+        else:
+            if not nonempty_str(item.get("trackId")) or not is_version(item.get("trackVersion")) \
+                    or "previousTaskIds" not in item:
+                self.err(item_id, "an existing track needs trackId, trackVersion and previousTaskIds")
+                return
+            target = ("existing", item["trackId"])
+        if target in self.track_targets:
+            self.err(item_id, f"combine edits to the same track in {self.track_targets[target]}")
+        self.track_targets[target] = item_id
+
+        ordered = item.get("taskIds")
+        if ordered is None or len(ordered) > 500 or len(ordered) != len(set(ordered)) \
+                or not all(nonempty_str(t) for t in ordered):
+            self.err(item_id, "taskIds must list up to 500 distinct track members in order")
+            return
+        if not ordered and "name" in item:
+            self.err(item_id, "a new track needs at least one task")
+            return
+        organizations = item.get("taskOrganizationIds")
+        if not isinstance(organizations, dict):
+            self.err(item_id, "taskOrganizationIds must map existing task IDs to their organizations")
+            return
+        # A card-backed N item is a label. Its S item is the actual writer in applyOrder.
+        existing = set(previous)
+        for task_id in ordered:
+            if not re.fullmatch(r"N\d+", task_id):
+                existing.add(task_id)
+                continue
+            new_task = self.by_id.get(task_id)
+            if not new_task or new_task.get("type") != "create_task":
+                self.err(item_id, f"{task_id} must name a proposed new task")
+                continue
+            writer = new_task.get("fromCard") or task_id
+            if writer not in item.get("dependsOn", []):
+                self.err(item_id, f"include {writer} in dependsOn to create {task_id} first")
+        if set(organizations) != existing:
+            self.err(item_id, "taskOrganizationIds must cover all existing tasks before and after the edit")
+        for task_id, org_id in organizations.items():
+            self.same_org(item, f"taskOrganizationIds[{task_id}]", org_id)
+
+        self.check_track_graph(item, ordered)
+
+    def check_track_graph(self, item, ordered):
+        """This graph orders work. dependsOn independently orders proposal writes."""
+        item_id = item["id"]
+        order = {task_id: index for index, task_id in enumerate(ordered)}
+        graph = TopologicalSorter()
+        for member in ordered:
+            graph.add(member)
+        for field in ("edges", "inherited"):
+            edges = item.get(field)
+            if not isinstance(edges, list):
+                self.err(item_id, f"{field} must be a list, even when empty")
+                return
+            pairs = set()
+            for edge in edges:
+                if not self.allowed_keys(item, edge, {"from", "to", "requires"}, field):
+                    return
+                start, end = edge.get("from"), edge.get("to")
+                if not nonempty_str(start) or not nonempty_str(end) or \
+                        start not in order or end not in order:
+                    self.err(item_id, f"{field} must connect members of the proposed track")
+                    return
+                if edge.get("requires") not in ("build", "deployment"):
+                    self.err(item_id, f"{field} requires build or deployment")
+                    return
+                if (start, end) in pairs:
+                    self.err(item_id, f"duplicate {field} dependency {start} → {end}")
+                    return
+                pairs.add((start, end))
+                graph.add(end, start)
+        try:
+            graph.prepare()
+        except CycleError as error:
+            self.err(item_id, "track dependency cycle: " + " → ".join(error.args[1]))
+            return
+        layers = []
+        while graph.is_active():
+            layer = sorted(graph.get_ready(), key=order.get)
+            layers.append(layer)
+            graph.done(*layer)
+        if self.is_approved(item_id):
+            self.track_layers[item_id] = layers
+
     def check_page_edit(self, item):
         item_id = item["id"]
         target, tab = item.get("target"), item.get("tab")
@@ -983,6 +1086,7 @@ class Checker:
             "warnings": self.warnings,
             "counts": counts,
             "applyOrder": order,
+            **({"trackLayers": self.track_layers} if self.track_layers else {}),
             "notApplied": [i["id"] for i in self.valid if i["id"] not in order],
         }
 

@@ -32,10 +32,20 @@ the skill's Scope step), so a source that failed last time is read from where it
 
 Always read. Use the Kernel skill's authentication and request rules.
 
-- **Tasks.** `GET /tasks?organizationId=<id>&limit=100`, paged by `cursor`. Keep open tasks and
-  tasks done or dropped in the window. For each open task and each task an item touches, read
-  `GET /tasks/{id}` (version, lifecycle, Duration, people), `/comments?order=desc`, `/work-notes`,
-  and attachments.
+- **Tasks.** Page `GET /tasks?organizationId=<id>&limit=100` to the end. Index all IDs for
+  track matching. Review all open tasks, tasks done or dropped in the window and any others a
+  decision touches. Read `GET /tasks/{id}` (key, version, scope, lifecycle, blocker, project,
+  Duration, people, `dependencyIds`), its `/comments?order=desc`, `/work-notes` and attachments.
+  Use `/tasks/{id}/activity` to trace who changed a state and the prior state. For work under
+  review, follow `GET /integrations/github/tasks/{taskId}/pull-requests` through to the live
+  PR, reviews and any required deployment evidence, even for older PRs.
+- **Tracks.** Read `GET /task-tracks` every run. The list covers the workspace. Match by
+  member IDs or an explicit client track reference, including tracks with older closed members.
+  Fetch `GET /task-tracks/{trackId}/graph` for each match. Save the ordered `items`, track
+  `version`, local `edges`, `positions`, `inherited`, `external` counts and `cycle` in the private
+  run directory. If versions differ, refresh both reads. Report missing or partial coverage,
+  including scope restrictions, and withhold edits that need those reads. See
+  [Tracks](tracks.md) for interpreting the graph.
 - **Organization page.** `GET /organizations/{id}` (Overview, its `notes` and `version`),
   `GET /organizations/{id}/llm-txt` (LLM.txt: `body` and `version`, which is 0 when it does not
   exist yet), and `GET /organizations/{id}/documents` then each added tab (Dates, Resources,
@@ -143,8 +153,9 @@ Use them to find shipped work whose task is still open, and PRs waiting on someo
 
 When the client tracks work in Linear: the Linear skill for issues and comments updated in the
 window in the client's team, plus Kernel task links (`GET /integrations/linear/tasks/{taskId}/link`).
-For every task an L item moves, also read `GET /integrations/asana/tasks/{taskId}/link` and the
-Linear link, and set `syncsTo` when either exists.
+For every lifecycle move, including a completion by card, also read
+`GET /integrations/asana/tasks/{taskId}/link` and the Linear link. Show any outbound sync
+on the item and record `syncsTo` for L items.
 
 ## Calendar
 

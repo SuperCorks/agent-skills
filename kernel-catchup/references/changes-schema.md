@@ -4,6 +4,14 @@ The proposal's source of truth. The proposal text is rendered from it, the user'
 applied to it, `scripts/validate_changes.py` checks it, and the apply step follows it. Keep it in
 the run directory, never in a repository.
 
+## Contents
+
+- [Top level](#top-level)
+- [Items](#items)
+- [Track edits](#track-edits)
+- [Example](#example)
+- [Validator](#validator)
+
 ## Top level
 
 ```json
@@ -40,6 +48,7 @@ and fields that do not belong to a card's kind and action.
 | U | `update_task` | yes | `taskId`, `taskVersion`, `taskOrganizationId`, `patch` (a `PATCH /tasks` subset: no `lifecycle`, `clientNote`, `organizationId` or `version`, and never `projectId: null`), `comment`, `workNote`, `links` [{url, label}], `projectOrganizationId` with any projectId |
 | S | `card` | yes, except `leave_pending` | `cardId`, `cardVersion`, `cardKind` (`task`, `calendar_event`, `reply`), `provider` (`gmail`, `slack`, `fireflies`, `sembly`, `github`, `asana`, `linear`, `capture`, `other`: where the card came from, whichever list returned it), `cardOrganizationId` (null when unrouted, then `matchEvidence`), `action`, and per action below |
 | L | `lifecycle` | yes | `taskId`, `taskVersion`, `taskOrganizationId`, `from`, `to`, `basis` (`task_lifecycle`, `catchup_exception`, `user_request`), `blockedReason`, `droppedReason` (the user's words), `blockerCleared`, `reverseAutoCompletion` with `expectedCompletedAt`, `blockedByAgent`, `priorLifecycle` (the lifecycle the task held before; required with `blockedByAgent` and `reverseAutoCompletion`, and `to` must equal it), `syncsTo` (`asana`/`linear` when the move syncs out) |
+| T | `track_edit` | yes | One track's proposed order and graph. See [Track edits](#track-edits). |
 | O | `page_edit` | yes | `target` (`organization`/`project`), `targetId`, `targetOrganizationId` (projects), `tab`, `documentId` (added tabs), `version`, `change` (the edit in one line), `content` (the full new text) |
 | O | `people_edit` | yes | `personId` (with `personOrganizationIds` read from Kernel; with a `patch` it must include this organization, while a `membership` alone may add a person from elsewhere in the workspace) or `createPerson` (`POST /people` body), `patch` (`PATCH /people` fields) with `personVersion`, `membership` (exactly one of `organizationId` and `projectId`, plus `role`), `membershipUpdate` (`membershipId`, `membershipVersion`, `role` and/or `endedOn` (`YYYY-MM-DD`, or null to make the role current again; needs `userWords`), and `membershipOrganizationId`, the organization that membership's page belongs to, stripped before sending). A person is shared across the workspace, and each list in a `patch` (`emails`, `phones`, `contactMethods`, `slackAccounts`) replaces the whole list: copy every live entry and add to it. Every `organizationId` inside must be this organization; each `projectId` membership carries its own `projectOrganizationId`, removed before sending. `familiarity` is gated like the task fields |
 | O | `event_note` | yes | `eventId`, `notesVersion`, `eventStartsAt`, `eventMatchEvidence` (why it is this client's meeting: organizer or attendees), `content` (the full merged memo: the PATCH replaces it) |
@@ -50,6 +59,10 @@ Gated fields change only when the user names them: `estimateMinutes`, `durationE
 `endDate`, `startAfter`, `priority`, and a card's `dueDate`. Each needs its name in
 `userNamedFields` and the user's words in `userWords`. A Task API date is `endDate`; only card
 drafts use `dueDate`.
+
+For Blocked → Ready under `catchup_exception`, `blockerCleared` is required. Give a short
+explanation of what cleared the last blocker, such as "Dana confirmed the default sort on
+Dec 11". Keep the source link in `evidence`.
 
 `page_edit` routes by tab, and `version` is that route's version:
 
@@ -99,6 +112,41 @@ Card actions:
   `userInstruction`.
 - `newTaskItem` belongs only on a task card's `accept_new`.
 
+## Track edits
+
+Use one T per changed track. For an existing track give its `trackId`, `trackVersion` and
+complete ordered `previousTaskIds`. For a new track supply a unique `name` instead.
+Both forms carry the following fields.
+
+- `taskIds` is the complete proposed order, including unchanged members. A new track needs
+  a member. If moving the last task would empty an existing track, show that explicitly.
+  Use task UUIDs for existing members and N IDs for proposed tasks. `taskOrganizationIds` maps
+  **every existing task before or after**, including removals, to its actual organization ID.
+  Use `{}` if all tasks are new. Never infer ownership from a track name.
+- `edges` is the complete proposed set of local requirements. `inherited` is read-only
+  evidence for the final membership. Start from the graph read, project additions and
+  removals using task `dependencyIds` and account for any approved task dependency changes.
+  Both lists are required, even when empty. Each edge has `from` (prerequisite), `to`
+  (dependent) and `requires` (`build` or `deployment`). Use the same IDs as `taskIds`.
+- `dependsOn` orders the writes. Include each new member's creator (the N item, or its S
+  acceptance for a card), any U or L decision the edit relies on, and any destination T that
+  must succeed before a removal. A dependency between tasks belongs in the graph.
+
+For example, NW-41 already supplies NW-52's input. Accepting N1 from S2 introduces a
+second input that must be deployed. NW-41 and N1 can run in parallel.
+
+```json
+{"id": "T1", "type": "track_edit", "title": "Add the email rebuild before order QA",
+ "trackId": "track-orders", "trackVersion": 4, "previousTaskIds": ["t-41", "t-52"],
+ "taskIds": ["t-41", "N1", "t-52"], "taskOrganizationIds": {"t-41": "org-1", "t-52": "org-1"},
+ "dependsOn": ["S2"], "edges": [{"from": "N1", "to": "t-52", "requires": "deployment"}],
+ "inherited": [{"from": "t-41", "to": "t-52", "requires": "build"}],
+ "evidence": ["Dec 7 call 26:10"]}
+```
+
+Keep positions in the live snapshot. The [track write](apply-and-undo.md#track-writes)
+preserves them. Never send proposal fields or task placeholders to Kernel.
+
 ## Example
 
 ```json
@@ -145,6 +193,11 @@ python3 scripts/validate_changes.py <run-dir>/changes.json --approved N1,S1,S2,L
 
 `--approved` may repeat. Output: `ok`, `errors` [{item, message}], `warnings` (say each one on
 its item's line), `counts` by prefix, `applyOrder` (approved applied items in phase order: merges,
-card decisions, plain new tasks, task updates, lifecycle moves, page and people edits, meeting
+card decisions, plain new tasks, task updates, lifecycle moves, track edits, page and people edits, meeting
 notes; dependencies first within a phase), and `notApplied` (X, D, `leave_pending`, unapproved
 items, and N items a card creates). Exit 1 means fix the errors first.
+
+For track edits in the selection, `trackLayers` groups IDs by dependency depth, preserving order
+within each group. The example gives `{"T1":[["t-41","N1"],["t-52"]]}`. The offline check
+can see only supplied local and inherited edges. Kernel also checks paths through external
+tasks. Use the live graph and lifecycle evidence to assess readiness.

@@ -103,6 +103,91 @@ class ValidChanges(unittest.TestCase):
         self.assertFalse(json.loads(ko.stdout)["ok"])
 
 
+class TrackEdits(unittest.TestCase):
+    TRACK = {
+        "id": "T1", "type": "track_edit", "title": "Prepare checkout in parallel",
+        "trackId": "checkout", "trackVersion": 6, "previousTaskIds": ["a", "b", "d"],
+        "taskIds": ["a", "c", "b", "d"], "taskOrganizationIds": dict.fromkeys("abcd", ORG),
+        "edges": [{"from": "a", "to": "b", "requires": "build"},
+                  {"from": "b", "to": "d", "requires": "deployment"},
+                  {"from": "c", "to": "d", "requires": "build"}],
+        "inherited": [{"from": "a", "to": "c", "requires": "build"}],
+        "evidence": ["Dec 7 call 25:17"],
+    }
+
+    def test_split_and_join_keep_track_order_within_each_layer(self):
+        result = run(add(self.TRACK))
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertEqual(result["trackLayers"], {"T1": [["a"], ["c", "b"], ["d"]]})
+        self.assertEqual(result["applyOrder"][-3:], ["L1", "T1", "O1"])
+        skipped = run(add(self.TRACK), {"O1"})
+        self.assertNotIn("T1", skipped["applyOrder"])
+        self.assertNotIn("trackLayers", skipped)
+
+    def test_graph_cycle_including_inherited_edge_before_review_and_apply(self):
+        for start, end in [("a", "a"), ("b", "a"), ("c", "a"), ("d", "a")]:
+            edges = self.TRACK["edges"] + [{"from": start, "to": end, "requires": "build"}]
+            for approved in (None, {"T1"}):
+                result = run(add(dict(self.TRACK, edges=edges)), approved)
+                self.assertIn("track dependency cycle", messages(result))
+                self.assertIn(start, messages(result))
+
+    def test_local_deployment_can_strengthen_an_inherited_build(self):
+        edge = {"from": "a", "to": "c", "requires": "deployment"}
+        result = run(add(dict(self.TRACK, edges=[edge])))
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertEqual(result["trackLayers"]["T1"], [["a", "b", "d"], ["c"]])
+        self.assertIn("duplicate", messages(run(add(dict(self.TRACK, edges=[edge, edge])))))
+
+    def test_invalid_or_incomplete_graph_never_passes_as_empty(self):
+        edge = self.TRACK["edges"][0]
+        for bad in [None, {}, dict(edge, to="nonmember"), dict(edge, requires="done"),
+                    dict(edge, **{"from": []}), dict(edge, send=True)]:
+            self.assertFalse(run(add(dict(self.TRACK, edges=[bad])))["ok"], bad)
+        for key in ("trackVersion", "previousTaskIds", "edges", "inherited", "taskOrganizationIds"):
+            track = self.TRACK.copy()
+            del track[key]
+            self.assertFalse(run(add(track))["ok"], key)
+        for task_ids in (None, ["a", "a"], [None]):
+            self.assertFalse(run(add(dict(self.TRACK, taskIds=task_ids)))["ok"])
+
+    def test_moving_the_final_member_keeps_the_source_track(self):
+        source = dict(self.TRACK, id="T2", trackId="old", previousTaskIds=["a"],
+                      taskIds=[], taskOrganizationIds={"a": ORG}, edges=[], inherited=[],
+                      dependsOn=["T1"])
+        doc = add(source)
+        doc["items"].append(self.TRACK)
+        result = run(doc)
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertLess(result["applyOrder"].index("T1"), result["applyOrder"].index("T2"))
+        self.assertEqual(result["trackLayers"]["T2"], [])
+        self.assertIn("not approved", messages(run(doc, {"T2"})))
+
+    def test_removing_a_foreign_or_unknown_task_is_still_out_of_scope(self):
+        for extra in ({}, {"x": "other-org"}):
+            organizations = dict(self.TRACK["taskOrganizationIds"], **extra)
+            track = dict(self.TRACK, previousTaskIds=["a", "b", "x"], taskOrganizationIds=organizations)
+            self.assertIn("taskOrganizationIds", messages(run(add(track))))
+
+    def test_new_track_waits_for_both_kinds_of_task_creator(self):
+        track = {"id": "T2", "type": "track_edit", "name": "Receipts", "title": "Group receipts",
+                 "evidence": ["Dec 7 call 25:17"], "taskIds": ["N1", "N2"], "taskOrganizationIds": {},
+                 "edges": [{"from": "N1", "to": "N2", "requires": "build"}], "inherited": [],
+                 "dependsOn": ["S2", "N2"]}
+        approved = {"S1", "S2", "N1", "N2", "T2"}
+        result = run(add(track), approved)
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertEqual(result["applyOrder"], ["S1", "S2", "N2", "T2"])
+        self.assertIn("not approved", messages(run(add(track), approved - {"N2"})))
+        self.assertIn("include S2", messages(run(add(dict(track, dependsOn=["N2"])))))
+        self.assertIn("N9", messages(run(add(dict(track, taskIds=["N9"])))))
+
+    def test_one_final_graph_per_track(self):
+        doc = add(self.TRACK)
+        doc["items"].append(dict(self.TRACK, id="T2"))
+        self.assertIn("same track", messages(run(doc)))
+
+
 class OutboundAndCards(unittest.TestCase):
     def test_draft_send_is_refused(self):
         self.assertIn("never sends", messages(run(with_item("D1", send=True))))

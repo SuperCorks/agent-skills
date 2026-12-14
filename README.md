@@ -88,7 +88,7 @@ The [Skillland validator](https://github.com/skillland-io/skill-validator) runs 
 | [implementation-executor](implementation-executor) | Execute an approved implementation plan with focused changes and validation |
 | [iterable](iterable) | Read Iterable profiles, profile fields, list users, and user events with multi-account support |
 | [kernel](kernel) | Read and manage Kernel tasks, time tracking, calendar events, Inbox review, and work summaries through the Kernel Agent API |
-| [kernel-catchup](kernel-catchup) | Catch Kernel up for a client: reconcile meetings, Slack, email, Asana and the Inbox queue into one numbered proposal, then apply only what is approved |
+| [kernel-catchup](kernel-catchup) | Reconcile a client's sources and Inbox, review task states, track grouping and parallel work, then apply only approved changes from one numbered proposal |
 | [kernel-time-drafts](kernel-time-drafts) | Reconstruct past work into Kernel bulk time drafts, or consolidate fragmented draft entries into reviewable blocks while preserving reviewed dates |
 | [linear](linear) | Read and manage Linear issues and projects, discover workflow metadata, and draft or explicitly post comments with multi-account support |
 | [lovable-workflow](lovable-workflow) | Safely modify, validate, synchronize, and release Lovable-managed projects |

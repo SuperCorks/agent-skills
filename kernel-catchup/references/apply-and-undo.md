@@ -2,6 +2,14 @@
 
 Apply only after the user approves, and only the approved items.
 
+## Contents
+
+- [Before the first write](#before-the-first-write)
+- [Writing](#writing)
+- [Phases](#phases), [track writes](#track-writes) and [accept bodies](#accept-bodies)
+- [Undo](#undo)
+- [Verification and coverage](#after-the-last-write)
+
 ## Before the first write
 
 1. Record the approval in `changes.json` (`approved` ids and the user's words), then run
@@ -9,10 +17,13 @@ Apply only after the user approves, and only the approved items.
    `applyOrder`. Stop on any error.
 2. Re-read every target: each card (`GET /inbox-suggestions/{id}`; read and decide every card,
    Asana cards included, through this generic route so its `effectiveDraft` matches the accept
-   body), task,
-   page tab and event note. If something changed since the proposal (a card accepted elsewhere, a
+   body), task, track and graph, page tab and event note. For tracks compare membership,
+   version, edges, positions, inherited and external requirements with the saved snapshot.
+   Task changes can alter the graph without changing the track version. Recheck the evidence for
+   each lifecycle decision and the resulting sequence under the approved subset.
+   If something changed since the proposal (a card accepted elsewhere, a
    task moved, a new comment), show those items again with what changed and get a fresh answer for
-   them. Apply the rest.
+   them. Hold dependent items too. Revalidate the remaining selection before writing.
 3. Open the journal: `<run-dir>/journal.jsonl`, one JSON line per write.
 
 ## Writing
@@ -66,12 +77,37 @@ unchanged even if the card has moved on since):
 | 3 | N without a card | `POST /tasks` with `draft` as the body; leave Duration unset |
 | 4 | U | `PATCH /tasks/{id}` `{version: taskVersion, …patch}`; `POST /tasks/{id}/comments` `{body: comment}`; `POST /tasks/{id}/work-notes` `{body: workNote}`; `POST /tasks/{id}/link-attachments` `{url, label}` per link |
 | 5 | L | Done: `POST /tasks/{id}/complete` `{version}`. Other moves: `PATCH /tasks/{id}` `{version, lifecycle: to}`, plus `blockedReason` into Blocked or `droppedReason` into Dropped. Reversal: `POST /inbox-task-completions/{taskId}/undo` `{version, expectedCompletedAt}`, with `expectedCompletedAt` the `completedAt` from `GET /inbox-resolutions` |
+| 5a | T | After task and lifecycle writes, apply [track writes](#track-writes) in dependency order. |
 | 6 | O page | by tab, per the routing table in [changes-schema.md](changes-schema.md): Overview `PATCH /organizations/{id}` `{notes: content, version}`, LLM.txt `PUT …/llm-txt` `{body: content, version}`, an added tab `PATCH …/documents/{documentId}` `{body: content, version}`, a requested new tab `POST …/documents` `{title: tab, body: content}` |
 | 6 | O people | `PATCH /people/{personId}` `{version: personVersion, …patch}`; `POST /people` with `createPerson`; `POST /people/{personId}/memberships` with `membership`; `PATCH /person-memberships/{membershipId}` `{version: membershipVersion, role?, endedOn?}` with `membershipUpdate` (ending the person's membership on the organization they work at also clears `worksAt`; the response says so in `worksAtCleared`). Each list in a patch replaces the whole
 list on a workspace-wide person, so send the live entries plus the addition. Remove each membership's `projectOrganizationId` first: it is evidence, not part of the body |
 | 7 | O meeting note | `PATCH /calendar-events/{eventId}/notes` `{notes: content, version: notesVersion}`, after checking that the live event still starts at `eventStartsAt` with the organizer or attendees in `eventMatchEvidence` |
 
 X and D items are never applied. Drafts stay with the user.
+
+### Track writes
+
+1. Resolve N references throughout `taskIds`, `edges` and `inherited` from the journal's N or S
+   result. Recheck actual task IDs, organization, eligibility and dependencies. Hold the edit
+   if any member is unresolved or the approved plan no longer fits. Only ordinary, unarchived
+   tasks are eligible. Compare existing tracks again immediately before writing. Account only
+   for changes from earlier approved writes.
+2. For a new track use `POST /task-tracks` with `{name, taskIds}`. Record the returned ID.
+   For a changed list use `PUT /task-tracks/{trackId}/items` with `{version, taskIds}`.
+   Send the whole approved list. Skip unchanged lists. Keep the previous order and graph
+   for undo. Removing a member can remove its edges and position.
+3. Read `GET /task-tracks/{trackId}` and its `/graph` again. Check the expected version, order,
+   inherited edges and external waits. Compare local edges and positions with the expected
+   surviving snapshot. Reconcile unexpected differences with the user. For a local edge
+   change only, `PUT /task-tracks/{trackId}/graph` with `{version, edges, positions}` using the
+   current matched version, **all** approved local edges and the live positions for retained
+   members. Leave new nodes to automatic layout. Never send `inherited`, `external`, `cycle`
+   or task `dependencyIds` to this endpoint.
+4. Read back both resources. Verify order, local and inherited requirements, preserved
+   positions, external waits and an empty `cycle`. A track edit succeeds only after verification.
+   On a stale version, `422`, unexpected change or partial success, journal what landed,
+   hold dependents and show the outstanding difference. Resume with the saved track ID
+   and only the missing calls. Never recreate a track or overwrite a concurrent edit.
 
 ### Accept bodies
 
@@ -109,6 +145,7 @@ Undo only when the user asks. What each write can undo, and until when:
 | Card rejected | `POST /inbox-suggestions/{id}/undo` `{version, disposition: "rejected"}` | the card is unchanged |
 | Cards merged | `POST /inbox-suggestions/{primaryId}/unmerge` with `{mergeId, version}` | the primary is still pending and unedited, with no later merge |
 | Completion Kernel made | `POST /inbox-task-completions/{taskId}/undo` `{version, expectedCompletedAt}` | the completion is unchanged; see the Kernel guide |
+| Track edit | Restore the previous list with a versioned `PUT …/items`, then verify and restore the saved local graph and positions with `PUT …/graph` if needed. Removing a newly created track needs its own explicit request. | Check for intervening edits and new requirements first |
 | Membership ended | `PATCH /person-memberships/{membershipId}` `{version, endedOn: null}`, plus `restoreWorksAt: true` when the end cleared `worksAt` | the membership is unchanged since |
 | Membership added | `DELETE /person-memberships/{membershipId}?version=` (erases the role) | the membership is unchanged since |
 | Task, page or note edit | another versioned edit back to the previous value (kept in the journal) | always, by hand |
@@ -117,6 +154,11 @@ Read the current version before any undo. The final report lists the undo handle
 apply.
 
 ## After the last write
+
+Re-read changed tasks, including creations and card completions. Check lifecycle, blocker and
+remaining scope against what was approved. Revisit affected downstream tracks and verify what
+can start together or still waits. Report mismatches separately from confirmed changes.
+Keep an uncertain write in the journal for reconciliation before any retry.
 
 Update `~/.agents/state/kernel-catchup/<org-slug>/coverage.json`, the file the next run's window
 starts from. Entries are keyed by source and scope (`slack:<channel id>`, `asana:<project gid>`,
