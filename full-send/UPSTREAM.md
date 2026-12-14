@@ -8,7 +8,7 @@ It was written from `skills/full-send/` in [t3dotgg/tstack](https://github.com/t
 
 | Local file | Adapted from |
 | --- | --- |
-| `SKILL.md` | `skills/full-send/SKILL.md`. The waiting rules also draw on `skills/babysit-pr/SKILL.md`, and the PR-filing step on `skills/file-pr/SKILL.md`. |
+| `SKILL.md` and `references/*.md` | `skills/full-send/SKILL.md`. The waiting rules also draw on `skills/babysit-pr/SKILL.md`, and the PR-filing step on `skills/file-pr/SKILL.md`. |
 | `agents/openai.yaml` | `skills/full-send/agents/openai.yaml`, with "review" added to the short description |
 
 Upstream's skills were swapped for local ones:
