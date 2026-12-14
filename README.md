@@ -7,6 +7,29 @@ A collection of AI agent skills for GitHub Copilot and other AI assistants.
 - https://docs.github.com/en/copilot/concepts/agents/about-agent-skills
 - https://developers.openai.com/codex/skills
 
+## Validate a contribution
+
+Use Node.js 20+ and run these commands from the full source checkout. The validator is a development dependency. Installed skills need no extra packages.
+
+```bash
+npm ci --ignore-scripts
+npm run validate                       # all top-level skill bundles
+npm run validate -- kernel             # one or more catalog folder names
+npm run validate:changed               # staged, unstaged and new files since HEAD
+npm run validate:changed -- --base origin/main
+npm run validate -- --folder /path/to/candidate  # one external folder, no scripts executed
+npm test                               # validator regression tests
+```
+
+Use the skill creator's quick check during authoring, then validate the complete folder. Run the skill's own tests and try the relevant workflow before publishing. For third-party imports, also review provenance, license, scripts and permissions. Static analysis cannot establish that a skill works or is safe.
+
+The [Skillland validator](https://github.com/skillland-io/skill-validator) runs locally. The catalog uses Git paths, including untracked files that Git would add. Keep local secrets outside skill folders. The standalone folder check reads the supplied bundle, including ignored files, and skips Git metadata, dependencies and symlinks. Use a clean source copy.
+
+- Pull requests and pushes to `main` run the full check. Skillland errors and missing bundled links fail the job. Review credential findings privately, remove real secrets and use clear placeholders in examples. A deleted manifest also fails when other tracked files remain in its folder.
+- Links to sibling skills are warnings because selective installs can omit them. Verify the dependency is available or provide a fallback. Description, length and other suggestions are guidance. No grade threshold applies.
+- Use `npm run --silent validate -- --json` for scores and rule IDs without source excerpts. Exit codes are 0 for success, 1 for findings that need resolution and 2 for invocation or tooling errors. Review rule changes and rerun the catalog when updating the pinned dependency.
+- For an optional local diagnostic, `npm run validate:installed` uses Skillland's native discovery for Claude, Agents, Codex and Cursor. It can include unrelated skills and print source excerpts. Use `--folder` with the catalog command for a specific profile's skill. Never upload private output.
+
 ## Available Skills
 
 | Skill | Description |

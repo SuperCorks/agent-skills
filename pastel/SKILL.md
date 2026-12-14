@@ -1,6 +1,6 @@
 ---
 name: pastel
-description: Work with Pastel (usepastel.com) review canvases. Read comments with their screenshots and attachments, and run a feedback round end to end: clarifying questions, before and after screenshots of each commented element, the fixes, and a before/after report attached to the Kernel task. Also set comment statuses (active, in progress, in review, resolved) and start a new canvas version. Use for any Pastel URL, canvas, or comment, and whenever the user asks to apply or review a reviewer's Pastel feedback.
+description: "Work with Pastel (usepastel.com) review canvases. Read comments with their screenshots and attachments, and run a feedback round end to end: clarifying questions, before and after screenshots of each commented element, the fixes, and a before/after report attached to the Kernel task. Also set comment statuses (active, in progress, in review, resolved) and start a new canvas version. Use for any Pastel URL, canvas, or comment, and whenever the user asks to apply or review a reviewer's Pastel feedback."
 ---
 
 # Pastel

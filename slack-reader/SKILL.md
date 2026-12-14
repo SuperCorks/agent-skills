@@ -31,13 +31,13 @@ Do not run plain `npm install` in this skill directory because it can rewrite `p
 Configure one workspace:
 
 ```bash
-export SLACK_BOT_TOKEN='xoxp-your-user-token'
+export SLACK_BOT_TOKEN='<SLACK_TOKEN>'
 ```
 
 Configure multiple workspaces:
 
 ```bash
-export SLACK_WORKSPACES='{"personal":"xoxp-personal-token","company":"xoxp-company-token"}'
+export SLACK_WORKSPACES='{"personal":"<PERSONAL_TOKEN>","company":"<COMPANY_TOKEN>"}'
 ```
 
 Workspace selection order is `--workspace`, permalink hostname matching, then the only configured workspace. Commands without a permalink require `--workspace` when more than one workspace is configured.

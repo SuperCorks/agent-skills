@@ -15,7 +15,7 @@ const record = (overrides = {}) => ({
 });
 
 test('matches the token to its listing by prefix and skips revoked tokens', () => {
-  const token = 'pstl_pat_c17295fd0000';
+  const token = record().tokenPrefix.slice(0, -3) + 'example';
   assert.equal(findTokenRecord(token, [record({ tokenPrefix: 'pstl_pat_aaaa...' }), record()]).name, 'Agents');
   assert.equal(findTokenRecord(token, [record({ deletedAt: '2026-11-21' })]), null);
   assert.equal(findTokenRecord('7be8ca0000', [record()]), null);

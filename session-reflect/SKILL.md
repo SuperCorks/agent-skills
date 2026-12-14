@@ -47,6 +47,8 @@ Each Accepted row names one routing:
 - **AGENTS.md:** global (`~/.agents/AGENTS.md`, never `~/.codex/AGENTS.md`) or a project's `AGENTS.md`. Always a proposal: show the exact diff and write only after the user approves that row.
 - **ai-memory page:** only when the user asks for one; follow `ai-memory-context`.
 
+After approved skill edits, run `npm run validate -- <folder> [more-folders]` in the source checkout and report unresolved findings. Keep fixes within the approved rows.
+
 For a substantive skill change (a new section, or more than about 10 lines), offer to blind-test it with `candidate-bakeoff` eval mode before landing it. Do not commit, push, or reinstall skills unless asked; propagate with `skills-installer` when the user wants it.
 
 ## 6. Report

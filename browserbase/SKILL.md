@@ -72,11 +72,11 @@ Use `BROWSERBASE_ACCOUNTS` as the source of truth. Map stable aliases to credent
 ```bash
 export BROWSERBASE_ACCOUNTS='{
   "prod": {
-    "apiKey": "bb_live_prod_123",
+    "apiKey": "<PROD_API_KEY>",
     "contextId": "ctx_prod_123"
   },
   "sandbox": {
-    "apiKey": "bb_live_sandbox_456",
+    "apiKey": "<SANDBOX_API_KEY>",
     "baseUrl": "https://api.browserbase.com",
     "session": "browserbase-sandbox"
   }

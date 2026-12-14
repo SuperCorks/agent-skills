@@ -25,7 +25,7 @@ This skill searches curated `SKILL.md` repositories and returns candidate skills
 - query terms matched
 - short reason why the skill matched
 
-It is discovery-oriented. Before installing or copying any third-party skill, inspect the full `SKILL.md`, license, scripts, and bundled files.
+It is discovery-oriented. Before installing or copying any third-party skill, inspect the full `SKILL.md`, license, scripts, and bundled files. When adopting into the SuperCorks catalog, run `npm run validate -- --folder /absolute/path/to/candidate` from the trusted agent-skills source checkout on a clean copy. Review findings before import and validate the final catalog folder after adapting it.
 
 ## Source Tiers
 

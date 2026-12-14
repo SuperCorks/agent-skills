@@ -1,0 +1,15 @@
+{
+  "name": "supercorks-skill-catalog",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "validate": "node tools/validate-skills.mjs",
+    "validate:changed": "node tools/validate-skills.mjs --changed",
+    "validate:installed": "skillland check --installed",
+    "lint": "npm run validate",
+    "test": "node --test tools/*.test.mjs"
+  },
+  "devDependencies": {
+    "@skillland/validator": "0.11.2"
+  }
+}
