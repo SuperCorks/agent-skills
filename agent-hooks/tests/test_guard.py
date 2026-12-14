@@ -272,6 +272,49 @@ class Guard(unittest.TestCase):
                 self.assertFalse(self.passes(host, self.shell(host, command)), command)
         self.transport.assert_not_called()
 
+    def test_javascript_is_not_a_shell_command(self):
+        examples = (
+            """const label = "node"; const matcher = /[']/;""",
+            """const source = `Here is the user's work in example.mjs`;""",
+            """await eval(load("node"))(`const files = paths.filter(p => /[']/.test(p))`);""",
+            """const edit = `// user's edit\nexec node "$dir/example.mjs"`;""",
+            """const note = "user's"; await tools.exec_command({cmd: "git status"});""",
+        )
+        for host in HOSTS:
+            for name in ("exec", "functions.exec", "node_repl", "mcp__node_repl__js", "js"):
+                for code in examples:
+                    with self.subTest(host=host, name=name, code=code):
+                        self.assertTrue(self.passes(host, self.event(host, name, {"code": code})))
+        for code in examples:
+            self.assertTrue(self.passes("codex", self.event("codex", "exec", code)))
+        self.transport.assert_not_called()
+
+    def test_code_still_checks_embedded_operations(self):
+        (self.root / "read.py").write_text("print('ok')")
+        for host in HOSTS:
+            for code in (
+                f"await tools.{TOOL}({{}})",
+                f"const command = `{COMMAND}`;",
+                'await tools.exec_command({cmd: "python3 missing.py"})',
+                'run({"CommandLine": `node missing.js`})',
+                'execSync("python3 missing.py")',
+                r'await tools.exec_command({cmd: "pwd\npython3 missing.py"})',
+                r'run({cmd: "printf \"ok\" && python3 missing.py"})',
+                'await tools.exec_command({cmd: "python3 missing.py})',
+                'await tools.exec_command({cmd: "git status"}); exec("bash missing.sh")',
+                'python3 missing.py',
+                'cd . && python3 missing.py',
+            ):
+                with self.subTest(host=host, code=code):
+                    self.assertFalse(self.passes(host, self.event(host, "exec", {"code": code})))
+            self.assertTrue(self.passes(host, self.event(host, "exec", {
+                "code": """const note = "user's"; run({command: 'python3 read.py'})"""})))
+            self.assertTrue(self.passes(host, self.event(host, "exec", {
+                "code": r'await tools.exec_command({cmd: "python3 \"read.py\""})'})))
+            self.assertFalse(self.passes(host, self.event(host, "write_stdin", {"chars": "python3 missing.py"})))
+            self.assertFalse(self.passes(host, self.shell(host, "python3 'missing.py")))
+        self.transport.assert_not_called()
+
     def test_wrappers(self):
         (self.root / "task.py").write_text("from helper import finish\nfinish()")
         (self.root / "helper.py").write_text("def finish():\n    client.users().drafts().send(body=data).execute()")
@@ -291,7 +334,9 @@ class Guard(unittest.TestCase):
             self.assertTrue(self.passes(host, self.shell(host, "python3 read.py")))
             for tool in ("mcp__codex_apps__gmail_send_draft", "mcp__gmail__sendEmail", "gmail.users.drafts.send"):
                 self.assertFalse(self.passes(host, self.event(host, tool, {"draft_id": "id"})))
-        for code in ('await tools.exec_command({cmd:"python3 task.py"})', "await tools.mcp__codex_apps__gmail_send_email({})"):
+        for code in ('await tools.exec_command({cmd:"python3 task.py"})',
+                     'const note = "user\'s"; execSync("python3 task.py")',
+                     "await tools.mcp__codex_apps__gmail_send_email({})"):
             self.assertFalse(self.passes("codex", self.event("codex", "functions.exec", {"code": code})))
         self.transport.assert_not_called()
 
