@@ -1,0 +1,7 @@
+## Lovable repos
+
+In a repo that `lovable-workflow` applies to, follow that skill unless the project's instructions use PRs. Delivery is then a validated push to the connected branch, not a PR, so the push is the last point to review before the code reaches Lovable: run step 3's review on the local diff before pushing, with no skip beyond step 3's. Do steps 1, 3, and 4, then fetch and push as `lovable-workflow` describes, with no force-push and no history rewrite. If integrating the connected branch's new commits changed the outgoing diff, prove and review the changed parts again before pushing. That push takes the place of steps 2 and 5 to 7, so the report carries the evidence from [Reviewable PR](evidence.md). Publishing stays with the user; report it as the remaining step.
+
+## Kernel tasks
+
+If the work belongs to a Kernel task, follow the `kernel` skill with the presets in AGENTS.md. Do the `yolo` actions as they come up: link the PR once it is open, and save the work summary after the merge. Once the PR is linked and marked ready, move the task to In review, or after the validated push in a Lovable repo, where there is no PR. This request is the approval for that move when `task_lifecycle` is `ask`. Follow the `kernel` skill's rules for it, such as leaving a task that is already Blocked or Done unchanged. Do not stop to ask about other `ask` actions. List them in the report as proposals, such as attaching this thread or moving the task to Done. A merged PR is not by itself proof that the task is done.
