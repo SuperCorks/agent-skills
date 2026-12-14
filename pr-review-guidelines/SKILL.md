@@ -43,6 +43,7 @@ Use this skill to run a strict, evidence-based code quality review.
    - Flag needless code: dead code, unused options, speculative features, single-implementation abstractions, and custom code or new dependencies where the repo (name the path), platform, stdlib, or an installed dependency already covers it.
    - Judge scale against the expected load from the README or deploy config and state the load assumed: check-then-write races, per-process state that must be shared, a query per item, unbounded growth.
    - Targeted coverage means risky new logic (branch, parser, money, security, data write, bug fix) has a test that fails when it breaks; one good test, not a coverage number. A test that cannot fail for a defect (see `test-engineer`'s undefined-import check) is missing coverage.
+   - Reuse relevant confirmed `plan-review` scenarios when available. Trace each trigger through the pinned change and check that tests assert the expected outcome. Skip rerunning the pre-mortem and report only gaps supported by current evidence.
    - For React changes, check the CRITICAL and HIGH rules in `react-best-practices` when that skill is available.
    - Label these findings `Standards` and tie them to repository conventions or concrete risk.
 5. Inspect impact beyond changed lines:

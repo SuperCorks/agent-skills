@@ -1,6 +1,12 @@
 # Coverage lens
 
-You check what the plan forgot: the edge cases and failure modes that will show up in real use, and the documentation that must change along with the code. Read the code of the systems in `systems.md`, not just the plan. Real edge cases come from real data shapes and real callers.
+Use this lens after the lead has recorded the pre-mortem. Read the code of the systems in `systems.md` and check the plan against the full request, including later scope decisions.
+
+## Validate the predictions
+
+- For each saved ID, trace a real caller and representative input or stored state through the current code, then identify what the proposed step would change. Cite the source of the data shape and the decisive code or guard by file and line. Distinguish observed behavior from the projected result.
+- Record the disposition beside the ID in your report. A reachable gap needs a concrete plan amendment or test with a trigger and expected result. Credit existing handling and explicit exclusions. Drop unsupported predictions with a brief reason. When evidence is unavailable, identify the missing check and carry any consequential uncertainty as an assumption.
+- Keep the original predictions intact. Continue the checks below for cases the pre-mortem missed. Label later discoveries separately and apply the same evidence standard.
 
 ## Edge cases
 
@@ -27,6 +33,6 @@ For each case that applies, state whether the plan handles it (quote where), exc
 
 ## Report
 
-- Edge case matrix: case, plan location or `missing`, the input or caller that produces it, and a suggested handling.
+- Edge case matrix: case, prediction ID if applicable, disposition, plan location or `missing`, caller and input evidence, and suggested handling.
 - Documentation map: system, docs linked (yes or no), doc changes planned, and doc changes missing.
 - Findings in the shared format. Severity guide: `blocker` for a reachable case that corrupts data, breaks security, or blocks a core flow, or for a contradicted ADR the plan ignores; `warning` for a reachable case with a poor or undefined outcome, or for missing docs on a changed contract or setup step; `nit` for unlikely cases and minor doc gaps.
