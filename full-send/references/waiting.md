@@ -1,8 +1,4 @@
-## Waiting
-
-Learn which review bots this repo uses from its last few merged PRs, and wait only for those. Many of the user's repos have no bots or no CI. When a repo has neither, the checks and bot items of the gate are met with nothing to wait for.
-
-During the review, do not watch the draft: read its CI when a pass closes. Start waiting once the PR is marked ready.
+## Watching checks and reviewers
 
 - **T3 Code:** if `watch_pull_request` is available (load it with ToolSearch), call it once and end your turn. T3 wakes you on checks, comments, and conflicts. Call `unwatch_pull_request` before you hand off or ask the user anything. Without it, run `pr-babysit`'s watch command in the background and call `t3_background_wait` on it before you end the turn.
 - **Claude Code:** run `pr-babysit`'s background watch. The harness wakes you when it exits.

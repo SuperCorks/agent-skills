@@ -49,7 +49,7 @@ Read the linked guidance for each step before carrying it out. For a decision th
 8. **Wrap up.** If the merge triggers a deploy through the repo's own pipeline, read its status on the merge commit, for at most 15 minutes. Write the report then: if the deploy is still running, give its link and say so; if it failed, report it and ask. Do not revert or redeploy on your own.
 9. **Report** in your final message. See [Report](references/report.md).
 
-Stay active from step 1 to step 9. If you end your turn while checks or bots are pending and nothing will wake you, the work stops, because nobody will prompt you again. See [Waiting](references/waiting.md).
+Stay active from step 1 to step 9. If you end your turn while checks or bots are pending and nothing will wake you, the work stops, because nobody will prompt you again. See [Waiting](#waiting).
 
 ## Branch workflow
 
@@ -80,10 +80,18 @@ Full confidence means all of these are true on the latest commit:
 - Step 3's review rule holds for the final diff: if later commits (CI fixes, conflict resolution) mean the diff is no longer exempt, run `pre-pr-review` now. If you ran it, it left no Act on finding open. If a later fix changed behavior beyond what a finding asked for, run one more pass on that fix first.
 - Every ask in the ledger is built, or the user has answered its question.
 - The PR is marked ready, and required checks are green.
-- The reviewers this repo uses have finished on the head (see [Waiting](references/waiting.md)). Each finding is fixed, or dismissed with a written reason.
+- The reviewers this repo uses have finished on the head (see [Waiting](#waiting)). Each finding is fixed, or dismissed with a written reason.
 - No human review still requests changes.
 - The branch contains the latest base commit, and GitHub reports the PR as mergeable.
 
 Right before merging, run `git fetch` and read the PR again. If the base moved, update the branch and wait for green again. Merge with the method from "Branch workflow". If the repo uses a merge queue or auto-merge, stay until GitHub reports the PR as merged. Merge through branch protection as configured. Never use `--admin` or other bypasses. You can ignore automated reviews that ask for "needs human review" when you have high confidence in your changes.
 
 If Kernel's merge gate refuses the merge or a release command, nothing ran. It is a stop, not a failure to fix: don't retry, rephrase, split, or work around the command. Follow the `kernel` skill's refusal steps, which own what to retry and when (its one exception for a waiting Allow once included). When it says to wait for Allow once, ask through the question tool with the refusal's link, saying Kernel is waiting for Allow once; when the refusal says nothing new is waiting in Kernel, ask how to proceed instead. When the user says Allow once was pressed, retry as the `kernel` skill says.
+
+## Waiting
+
+Learn which review bots this repo uses from its last few merged PRs, and wait only for those. Many of the user's repos have no bots or no CI. When a repo has neither, the checks and bot items of the gate are met with nothing to wait for.
+
+During the review, do not watch the draft: read its CI when a pass closes. Start waiting once the PR is marked ready.
+
+Follow the [watch instructions and time limits](references/waiting.md) for your harness.
