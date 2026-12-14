@@ -31,7 +31,9 @@ Reviewers and the synthesizer are native sub-agents on the current thread's mode
 ## 3. Synthesize
 
 - Spawn one sub-agent with [references/synthesizer.md](references/synthesizer.md) and the three reviewer outputs inlined. It reads each target skill, applies the tests (durability, specificity, existing-skill-first, convergence, decision-changing, structural mechanism, skill-was-used, already-covered), and returns Accepted, Rejected, and Backlog.
-- Re-check the Accepted list yourself: anything a lint rule, test, script, hook, or metadata flag would enforce more reliably than prose moves to Backlog.
+- Re-check the Accepted list. Move a finding to Backlog when a deterministic check would enforce it more reliably than prose. If a recurring decision also depends on meaning or intent, consider a narrow Jev judgment through `typesafe-ai` using the criteria in the synthesizer. Propose each check separately and wait for approval before implementing or enabling it.
+
+For example, code can verify that the recipients match the reviewed draft. Jev can help judge whether “share the document” authorizes an email. A score alone cannot authorize sending.
 
 ## 4. Present and wait
 

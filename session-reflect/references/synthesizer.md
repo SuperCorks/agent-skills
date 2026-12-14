@@ -26,7 +26,8 @@ Apply every test to every finding:
 - Existing-skill-first: propose a new skill only when no existing skill is a real home, the pattern recurs, and the topic deserves its own skill.
 - Convergence: findings from two or more reviewers carry more weight. A singleton must clear a higher bar on the other tests.
 - Decision-changing: a future agent would act differently, not merely read more text.
-- Structural mechanism: if a lint rule, test, script, hook, or metadata flag already enforces the rule or cheaply could, send it to Backlog. Prose is for what mechanisms cannot enforce.
+- Trace the existing workflow first. Prefer reusing or extending a deterministic test, lint rule, script, hook or metadata flag. Put worthwhile checks in Backlog.
+- When a recurring decision still depends on meaning or intent, consider Jev through `typesafe-ai` if representative passing and failing cases can distinguish it reliably. For example, code can compare recipients while Jev assesses whether the user authorized sending. Keep facts and enforcement in code. A model score alone cannot grant permission. Propose the minimum sanitized input, how to test the judgment and what happens if it is uncertain or unavailable. Weigh privacy, false positives, latency and cost against the mistakes avoided.
 - Skill-was-used: accept only rows routed to a skill, tool, or MCP the session used. A skill that should have fired but did not becomes `tune description: <path>`. Otherwise reject as `skill-not-used`.
 - Already-covered: if the target skill already says this clearly and visibly, reject as `already-covered`; the problem was execution, not the skill. If the guidance exists but is buried or weak, accept a rewording or move, not a duplicate.
 - Vendored skills (an `UPSTREAM.md` that says not to edit) and skills outside the repo go to Backlog, not an edit.
@@ -51,4 +52,4 @@ Output exactly this format, with no preamble. One sentence per cell; each Proble
 
 ## Backlog
 
-- <pattern>: <what was hit>; suggested mechanism: <lint, test, script, hook, or flag>.
+- <trigger and observed mistake> — <where the proposed check runs, passing and failing examples, tradeoffs and fallback>.
