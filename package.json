@@ -11,6 +11,7 @@
     "test": "node --test tools/*.test.mjs"
   },
   "devDependencies": {
+    "@lezer/markdown": "1.8.3",
     "@skillland/validator": "0.11.2"
   }
 }
