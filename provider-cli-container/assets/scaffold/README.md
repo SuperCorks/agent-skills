@@ -35,6 +35,15 @@ chmod 600 .devcontainer/secrets.env
 
 Keep only required credential keys. The real file is ignored and must never be printed or committed. Interactive CLI state persists in the project-specific config volume.
 
+### GitHub
+
+If you use the same account across many projects or containers, **prefer a [fine-grained personal access token (PAT)](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)**. [GitHub limits OAuth tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/token-expiration-and-revocation#token-revoked-due-to-excess-of-tokens-for-an-oauth-app-with-the-same-scope) to 10 per user, app, and set of scopes. Signing in again at that limit can sign another project out.
+
+- **PAT** — Grant only the repositories and permissions this project needs. Set `GH_TOKEN` in `.devcontainer/secrets.env`. It takes precedence over saved logins, so you can skip interactive login.
+- **Interactive login** — Omit `GH_TOKEN` and run `__COMMAND_NAME__ gh auth login` once. The project config volume keeps the login between commands.
+
+### Google Cloud and Workspace
+
 Each retained Google provider has one native credential slot in this project's volume. Use `gcloud` and `gws` directly; do not add an account switcher. Configure the intended Google account email in the `Dockerfile` `ENV` block, then authenticate with:
 
 ```sh

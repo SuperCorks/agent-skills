@@ -22,7 +22,7 @@ Never add a Docker socket, Docker-in-Docker, browsers, local databases, project 
 
 ## Initialize a new project
 
-1. Inventory the exact provider CLIs, accounts, organizations, projects, and repositories the project needs. Prefer the smallest provider set.
+1. Inventory the exact provider CLIs, accounts, organizations, projects, and repositories the project needs. Prefer the smallest provider set. If GitHub is included, [choose how to authenticate](#choose-github-authentication) before starting a login.
 2. Choose a lowercase command name such as `acme-dev`. Keep it project-specific so host commands cannot silently address the wrong repository.
 3. From this skill directory, render the starter scaffold into a project that does not already have `.devcontainer/`:
 
@@ -86,6 +86,13 @@ Where each kind lives:
 Use the same rule for any other tool that makes this distinction. Code must read each value from the matching place. For example, a GitHub workflow reads `vars.NAME` for a variable and `secrets.NAME` for a secret, so update the code in the same change when you move a value.
 
 A secret usually cannot be read back, so changing its kind means re-adding it with a value you know. On Vercel, `env add --force --no-sensitive` over an existing Sensitive variable can print "Non-sensitive" and still leave it Sensitive. Remove it with `env rm NAME <env>` and add it again, then confirm the type with `env ls`. When the only copy of a non-secret value is an unreadable secret, a short-lived, token-gated endpoint that returns just those named non-secret values works well. Deploy it, read the values, then revert it and delete the token. Never guess a value you cannot read. Prove it from live behaviour or the source system first, and leave it unchanged when you can't. Treat a non-secret stored as a secret as a defect to fix, not a safe default. When you notice the reverse mistake, a real secret stored as plain, report it. Don't change values that an integration manages (for example Neon's database variables on Vercel) without checking how that integration syncs them.
+
+## Choose GitHub authentication
+
+When one GitHub account will be used across many projects or containers, **recommend a fine-grained personal access token (PAT) first**. Offer the same option if signing in to one project keeps signing another out. [GitHub limits OAuth tokens](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/token-expiration-and-revocation#token-revoked-due-to-excess-of-tokens-for-an-oauth-app-with-the-same-scope) to 10 per user, app, and set of scopes. A new `gh auth login` can revoke another project's token once that limit is reached. Commands that reuse the project's saved login need no new token.
+
+- **PAT** — Limit the token to the repositories and permissions this project needs. Set `GH_TOKEN` in the project's ignored `.devcontainer/secrets.env` (mode `600`). [GitHub CLI uses it in preference to stored credentials](https://cli.github.com/manual/gh_help_environment), so skip `gh auth login`.
+- **Interactive login** — Keep this option available if the user prefers it or a fine-grained PAT cannot cover the work. Omit `GH_TOKEN` and run `<command> gh auth login` once per project config volume.
 
 ## Handle credentials and lifecycle
 

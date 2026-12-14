@@ -54,7 +54,7 @@ Delete every unused CLI install, secret key, doctor line, usage line, and wrappe
 | PostHog | Select an explicit application directory and project ID/host | CLI help or an available read-only project command | Personal/project API key only for source maps or symbols |
 | Google Cloud | Force the intended `--account` and `--project` | `gcloud auth list --filter=status:ACTIVE` | Direct `gcloud auth login` plus `gcloud auth application-default login` in the project volume |
 | Google Workspace | Keep one `gws` credential slot and reject raw auth/export bypasses | Validate the account returned by `gws auth login`; inspect `gws auth status` | Direct `gws auth login`, a securely transferred credential file for headless hosts, or a service account |
-| GitHub | Set or verify the expected `owner/repository`, especially in linked worktrees | `gh auth status` and `gh repo view <owner/repository>` | Project-volume login or a least-privilege token |
+| GitHub | Set or verify the expected `owner/repository`, especially in linked worktrees | `gh auth status` and `gh repo view <owner/repository>` | [Recommend a fine-grained PAT](../SKILL.md#choose-github-authentication) via `GH_TOKEN` for one account across many projects or containers. Also offer `gh auth login` in the project volume. |
 
 Provider CLIs change. Verify command syntax and authentication behavior against primary documentation when adapting a project, especially before adding mutation automation.
 
