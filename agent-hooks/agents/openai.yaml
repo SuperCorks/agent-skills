@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agent Hooks"
+  short_description: "Check email authorization before tool calls"

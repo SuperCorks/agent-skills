@@ -36,6 +36,7 @@ The [Skillland validator](https://github.com/skillland-io/skill-validator) runs 
 |-------|-------------|
 | [address-pr-comments](address-pr-comments) | Address PR review comments from automated and human reviewers |
 | [agent-conductor](agent-conductor) | Conduct a task from a Fable or GPT-6.2 Astra master thread: plan, dispatch Opus 5 / Sol workers, wait on events, verify through reviewers |
+| [agent-hooks](agent-hooks) | Test and configure PreToolUse hooks for Codex, Claude Code and Antigravity, starting with email send authorization |
 | [agent-orchestrator](agent-orchestrator) | Launch awaited Codex, Claude, OpenCode, and Antigravity worker runs with setup, auth checks, and captured handoffs |
 | [agent-thread-reader](agent-thread-reader) | Resolve T3 Cork thread deep links and read local T3 Code, Codex, Copilot, and Claude Code thread history |
 | [ai-memory-context](ai-memory-context) | Configure and use ai-memory for cross-session decisions, rationale, handoffs, and project continuity |
