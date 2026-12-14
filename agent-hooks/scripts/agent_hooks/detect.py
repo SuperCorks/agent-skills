@@ -26,6 +26,15 @@ SHELL = {"bash", "shell", "shell_command", "exec_command", "run_command", "power
 CODE = {"exec", "functions.exec", "js", "node_repl", "python", "execute_code", "write_stdin"}
 INTERPRETER = re.compile(r"^(?:python(?:\d+(?:\.\d+)?)?|pypy3?|bash|sh|zsh|node|ruby|perl)$")
 SCRIPT = re.compile(r"(?<![\w.])(?:[\w./~-]+)\.(?:py|[cm]?js|sh|zsh|rb|pl)\b")
+# Literal shell arguments in tool objects and common process launchers.
+COMMAND_START = re.compile(
+    r"""(?:\b(?:cmd|command|CommandLine)["']?\s*:|\b(?:exec|execSync|system)\s*\()\s*(["'`])"""
+)
+COMMAND_BODY = {
+    quote: re.compile(rf"""((?:[^\\{quote}]|\\.)*){quote}""", re.S)
+    for quote in ("'", '"', "`")
+}
+ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\n": ""}
 
 
 def imports(source):
@@ -130,6 +139,27 @@ def inspect_command(command, cwd, seen=None):
             break
 
 
+def inspect_code(code, cwd):
+    # Source text may contain regexes, comments and templates. Only pass actual
+    # shell inputs to shlex. Scan the entire source for direct sends first.
+    require(not SEND.search(code))
+    words = code.split(None, 1)
+    if not words:
+        return
+    first = words[0]
+    if (INTERPRETER.fullmatch(Path(first).name) or first in ("cd", "env", "gswitch", "gws")
+            or (first.startswith(("./", "../", "/")) and SCRIPT.fullmatch(first))):
+        inspect_command(code, cwd)
+        return
+    seen = set()
+    for start in COMMAND_START.finditer(code):
+        quote = start[1]
+        body = COMMAND_BODY[quote].match(code, start.end())
+        require(body is not None)
+        command = re.sub(r"""\\([\\'"`ntr\n])""", lambda m: ESCAPES.get(m[1], m[1]), body[1])
+        inspect_command(command, cwd, seen)
+
+
 def gws_operation(command):
     """Only an unambiguous, single literal helper invocation can be reviewed."""
     if "gmail" not in command or "gws" not in command:
@@ -193,9 +223,8 @@ def operation(call):
         code, = [call.args[k] for k in ("code", "input", "script", "chars", "source") if k in call.args]
         if code or name != "write_stdin":
             require(isinstance(code, str))
-            require(not SEND.search(code))
-            for embedded in re.finditer(r"""["']?(?:cmd|command|CommandLine)["']?\s*:\s*(["'`])(.*?)\1""", code, re.S):
-                inspect_command(embedded[2], call.cwd)
-            if not re.search(r"\bexec_command\b", code):
+            if name == "write_stdin":
                 inspect_command(code, call.cwd)
+            else:
+                inspect_code(code, call.cwd)
     return None
