@@ -235,7 +235,7 @@ def conversation(lines, call):
     return human, review
 
 
-def recent(call):
+def transcript_tail(call):
     event = call.event
     if call.host == "antigravity":
         session = event["conversationId"]
@@ -254,10 +254,88 @@ def recent(call):
         size = stream.seek(0, 2)
         stream.seek(max(0, size - 2**20))
         lines = stream.read(2**20 + 1).splitlines()
+    return lines[-100:]
+
+
+def intent_messages(call):
+    """At most the current human turn and nearby visible assistant text.
+
+    Used only for classification. Never relax the adjacency rules in recent().
+    """
+    event = call.event
+    messages = []
+    human_seen = False
+    now = time.time()
+    for raw in reversed(transcript_tail(call)):
+        row = decode(raw)
+        role = row.get("type")
+        if call.host == "antigravity":
+            if row.get("status") != "DONE":
+                continue
+            if role == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
+                text = event["lastUserInput"]
+                require(row["content"].startswith(f"<USER_REQUEST>\n{text}\n</USER_REQUEST>"))
+                role = "user"
+            elif role == "PLANNER_RESPONSE" and row.get("source") == "MODEL" and row.get("content"):
+                role, text = "assistant", row["content"]
+            else:
+                continue
+            stamp = row["created_at"]
+        elif call.host == "codex":
+            if role != "response_item" or row["payload"]["type"] != "message":
+                continue
+            item = row["payload"]
+            role = item["role"]
+            if role == "assistant":
+                text = " ".join(p["text"] for p in item["content"] if p["type"] == "output_text")
+            elif role == "user":
+                if human_seen:
+                    break
+                text = codex(row, event).text
+            else:
+                continue
+            stamp = row["timestamp"]
+        else:
+            if role not in ("assistant", "user") or row.get("sessionId") != event["session_id"]:
+                continue
+            if row.get("isSidechain") or row.get("isMeta"):
+                continue
+            content = row["message"]["content"]
+            if role == "assistant":
+                text = " ".join(p["text"] for p in content if p["type"] == "text")
+                if not text:
+                    continue
+            else:
+                if isinstance(content, list) and any(p["type"] == "tool_result" for p in content):
+                    continue
+                if human_seen:
+                    break
+                text = claude(row, event).text
+            stamp = row["timestamp"]
+        if not text or not isinstance(text, str):
+            continue
+        if text.lstrip().startswith("[T3 Code:"):
+            break
+        if not now - 600 <= datetime.fromisoformat(stamp).timestamp() <= now:
+            break
+        if role == "user":
+            if human_seen:
+                break
+            human_seen = True
+        elif not human_seen and len(messages) == 2:
+            continue  # Reserve a slot for the current user even after multiple progress updates.
+        messages.append((role, text))
+        if len(messages) == 3 or (human_seen and role == "assistant"):
+            break
+    return list(reversed(messages))
+
+
+def recent(call):
+    lines = transcript_tail(call)
     if call.host == "antigravity":
-        human, review = antigravity(lines[-100:], event)
+        human, review = antigravity(lines, call.event)
     else:
-        human, review = conversation(lines[-100:], call)
+        human, review = conversation(lines, call)
     require(human.role == "user" and review.role == "assistant")
     now = time.time()
     require(now - 600 <= review.timestamp < human.timestamp <= now)
