@@ -96,7 +96,6 @@ class Scan(Evidence):
 
 
 def inspect_script(path, roots, scan, *, cwd=None, interpreter=""):
-    scan.executable = True
     path = path.expanduser().resolve()
     key = (path, cwd, interpreter)
     if key in scan.seen:
@@ -156,6 +155,7 @@ def inspect_command(command, cwd, scan):
         inspect_visible_imports(command, root, scan)
         return
     variables = {}
+    scan.send_flag |= "--send" in tokens
     reject_send(" ".join(tokens), "command")
     start = 0
     for i in range(len(tokens) + 1):
@@ -214,8 +214,6 @@ def inspect_segment(tokens, root, variables, docs, scan):
             continue
         if i and (tokens[0] in ("which", "type", "echo", "printf") or tokens[:2] == ["command", "-v"]):
             continue
-        if tokens[i + 1:] not in (["--version"], ["--help"]):
-            scan.executable = True
         for pos in range(i + 1, len(tokens)):
             arg = tokens[pos]
             if interpreter in ("bash", "sh", "zsh"):
@@ -281,7 +279,6 @@ def inspect_code(code, cwd, scan):
         end = body.end()
     reject_send(code[end:], "command")
     if end == 0:
-        scan.executable = True
         scan.observe(code)
 
 

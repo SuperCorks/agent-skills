@@ -258,13 +258,12 @@ def transcript_tail(call):
 
 
 def intent_messages(call):
-    """At most the current human turn and nearby visible assistant text.
+    """Last three readable turns from either side of this conversation.
 
     Used only for classification. Never relax the adjacency rules in recent().
     """
     event = call.event
     messages = []
-    human_seen = False
     now = time.time()
     for raw in reversed(transcript_tail(call)):
         row = decode(raw)
@@ -273,8 +272,10 @@ def intent_messages(call):
             if row.get("status") != "DONE":
                 continue
             if role == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
-                text = event["lastUserInput"]
-                require(row["content"].startswith(f"<USER_REQUEST>\n{text}\n</USER_REQUEST>"))
+                content = row["content"]
+                require(content.startswith("<USER_REQUEST>\n"))
+                text, end, _ = content.removeprefix("<USER_REQUEST>\n").partition("\n</USER_REQUEST>")
+                require(end)
                 role = "user"
             elif role == "PLANNER_RESPONSE" and row.get("source") == "MODEL" and row.get("content"):
                 role, text = "assistant", row["content"]
@@ -289,43 +290,38 @@ def intent_messages(call):
             if role == "assistant":
                 text = " ".join(p["text"] for p in item["content"] if p["type"] == "output_text")
             elif role == "user":
-                if human_seen:
-                    break
-                text = codex(row, event).text
+                meta = item.get("internal_chat_message_metadata_passthrough", {})
+                if "user.text" not in meta.get("content_item_kinds", []):
+                    continue
+                text = " ".join(p["text"] for p in item["content"] if p["type"] == "input_text")
             else:
                 continue
             stamp = row["timestamp"]
         else:
             if role not in ("assistant", "user") or row.get("sessionId") != event["session_id"]:
                 continue
-            if row.get("isSidechain") or row.get("isMeta"):
+            if (row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary")
+                    or "toolUseResult" in row or "sourceToolAssistantUUID" in row):
                 continue
             content = row["message"]["content"]
-            if role == "assistant":
+            if isinstance(content, list):
+                if any(p["type"] == "tool_result" for p in content):
+                    continue
                 text = " ".join(p["text"] for p in content if p["type"] == "text")
                 if not text:
                     continue
             else:
-                if isinstance(content, list) and any(p["type"] == "tool_result" for p in content):
-                    continue
-                if human_seen:
-                    break
-                text = claude(row, event).text
+                text = content
             stamp = row["timestamp"]
         if not text or not isinstance(text, str):
             continue
         if text.lstrip().startswith("[T3 Code:"):
-            break
+            # Forwarded agent text can trigger classification, never authorization.
+            role = "assistant"
         if not now - 600 <= datetime.fromisoformat(stamp).timestamp() <= now:
             break
-        if role == "user":
-            if human_seen:
-                break
-            human_seen = True
-        elif not human_seen and len(messages) == 2:
-            continue  # Reserve a slot for the current user even after multiple progress updates.
         messages.append((role, text))
-        if len(messages) == 3 or (human_seen and role == "assistant"):
+        if len(messages) == 3:
             break
     return list(reversed(messages))
 

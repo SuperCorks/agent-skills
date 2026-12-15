@@ -11,13 +11,13 @@ class Block(Exception):
 
 
 WORDS = {
-    "no_send": r"do not send|don't send|don’t send|never send|without sending|skip email",
+    "no_send": r"do not send|don't send|don’t send|never send|without sending|skip(?= email)",
     "read": r"read|list|search|fetch|get|review|inspect|check|status|audit|lookup|query",
     "tasks": r"tasks?|issues?|projects?|tickets?|tracks?",
     "edit": r"edit|change|update|fix|write|create|prepare|remove|replace",
     "test": r"tests?|testing|pytest|unittest|build|compile|lint|verify|dry[- ]run|simulate",
     "draft": r"drafts?|compose|preview",
-    "email": r"e-?mails?|gmail|mail|mailer|mailbox|smtp(?:lib)?|nodemailer|outbox|inbox",
+    "email": r"e-?mails?|gmail|mails?|mailer|mailbox|smtp(?:lib)?|nodemailer|outbox|inbox",
     "recipient": r"recipients?|bcc|cc|addressees?",
     "attachment": r"attachments?|attach|pdf",
     "share": r"share|sharing|permissions?|documents?|docs?",
@@ -43,39 +43,33 @@ def labels(text):
 class Evidence:
     signals: list = field(default_factory=list)
     incomplete: bool = False
-    executable: bool = False
+    send_flag: bool = False
 
     def observe(self, text):
         self.signals = list(dict.fromkeys(self.signals + labels(text)))
 
     def classify(self, call, transport, offline):
         signals = set(self.signals)
-        if not (self.incomplete or self.executable or signals & ACTION):
-            return
-        if signals & MAIL and "send" in signals and self.incomplete:
+        # An explicit send flag on an opaque mail command is concrete evidence.
+        if self.incomplete and self.send_flag and "email" in signals:
             raise Block("opaque")
+        # A conversation about mail cannot turn a generic API write into a send.
+        if not signals & ACTION:
+            return
         try:
             messages = [{"role": role, "actions": labels(text) or ["other"]}
                         for role, text in intent_messages(call)]
         except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
-            messages = []
-        context = {tag for message in messages for tag in message["actions"]}
-        # A library import or a draft read by itself is not a delivery clue.
-        if not (signals & ACTION or (self.incomplete and signals & MAIL)
-                or (context & MAIL and context & ACTION)):
             return
-        suspected = bool(signals & MAIL or (signals & ACTION and context & MAIL))
-        if offline or not messages:
-            if suspected and (self.incomplete or signals & ACTION):
-                raise Block("opaque")
+        if not any("email" in message["actions"] for message in messages):
             return
+        if offline or (self.incomplete and "send" in signals and signals & MAIL):
+            raise Block("opaque")
         state = {"messages": messages,
                  "operation": {"actions": self.signals, "inspection_incomplete": self.incomplete}}
         try:
             likely_send = jev.sending(state, transport)
         except Exception:
-            if suspected:
-                raise Block("intent_service") from None
-            return
+            raise Block("intent_service") from None
         if likely_send:
             raise Block("intent")
