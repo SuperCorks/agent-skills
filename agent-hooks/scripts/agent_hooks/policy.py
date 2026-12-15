@@ -5,7 +5,8 @@ from pathlib import Path
 import stat
 
 from . import jev
-from .detect import operation
+from .detect import Scan, operation
+from .intent import Block
 from .email_guard import email
 from .hosts import adapt, recent, require
 
@@ -16,25 +17,47 @@ def consume(directory, host, human):
     require(stat.S_ISDIR(status.st_mode) and status.st_uid == os.getuid() and not status.st_mode & 0o077)
     # Do not include tool-call ID or send arguments. Retries cannot change the key.
     key = sha256((host + "\0" + human.identity).encode()).hexdigest()
-    fd = os.open(directory / key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        fd = os.open(directory / key, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        raise Block("replay") from None
     os.close(fd)
 
 
-def check(host, event, *, offline=False, transport=jev.post, ledger=None):
+def decide(host, event, *, offline=False, transport=jev.post, ledger=None):
+    """Return a fixed denial code, or None to leave the host decision alone."""
+    stage = "input"
     try:
         call = adapt(host, event)
-        candidate = operation(call)
+        scan = Scan()
+        candidate = operation(call, scan)
         if candidate is None:
-            return True
+            scan.classify(call, transport, offline)
+            return None
         if offline:
-            return False
+            return "dry_run"
+        stage = "draft"
         draft = email(*candidate)
+        stage = "context"
         review, human = recent(call)
-        require(review.text == draft.review())
-        require(jev.authorized(draft.evidence(human.text), transport))
+        if review.text != draft.review():
+            return "changed"
+        stage = "confirmation"
+        evidence = draft.evidence(human.text)
+        stage = "authorization_service"
+        if not jev.authorized(evidence, transport):
+            return "authorization"
         # Recheck the local evidence after waiting for the network.
+        stage = "changed"
         require((review, human) == recent(call) and draft == email(*candidate))
+        stage = "ledger"
         consume(ledger or Path.home() / ".agent-hooks" / "email-guard", host, human)
-        return True
+        return None
+    except Block as block:
+        return block.args[0]
     except Exception:
-        return False
+        return stage
+
+
+def check(host, event, **options):
+    return decide(host, event, **options) is None
