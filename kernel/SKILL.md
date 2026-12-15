@@ -30,9 +30,9 @@ overrides the corresponding task preset only. Treat settings independently. Skip
 and offers, obtain approval for `ask`, and apply `yolo` only within its scope. Always get
 approval before replying to or resolving report feedback.
 
-Before merges, deploy pushes or releases, read [Merges and promotions](references/autonomy.md#merges-and-promotions).
-A chat request cannot override a covered merge or promotion gate. Stop on refusal and follow
-the exact retry rules there. Never change the contract or its controls or press Allow once.
+Before a merge, staging or deploy push, or release, refresh the contract and follow
+[the companion procedure](references/autonomy.md#merges-and-promotions).
+Only a direct user decision can override a standing answer. Never change the contract or its controls.
 
 ## Authentication
 

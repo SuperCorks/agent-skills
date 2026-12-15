@@ -23,7 +23,7 @@ The request does not cover:
 - Messages to people, such as replies to human reviewers, Slack, or email. Draft them and leave the send to the user.
 - Production: manual deploys, migrations on hosted databases, secrets, provider settings, publishing a Lovable app.
 - Deleting data, closing PRs, retargeting a base, force-pushing any other branch, or bypassing branch protection.
-- Merges and promotions in a Kernel organization whose autonomy contract answers `off` or `ask` for them. The contract decides those, not this request; see the `kernel` skill.
+- Merges and promotions in a Kernel organization whose autonomy contract answers `off` or `ask` for them. Follow the `kernel` skill and ask in the thread for any required approval.
 
 ## Testing permission
 
@@ -86,7 +86,7 @@ Full confidence means all of these are true on the latest commit:
 
 Right before merging, run `git fetch` and read the PR again. If the base moved, update the branch and wait for green again. Merge with the method from "Branch workflow". If the repo uses a merge queue or auto-merge, stay until GitHub reports the PR as merged. Merge through branch protection as configured. Never use `--admin` or other bypasses. You can ignore automated reviews that ask for "needs human review" when you have high confidence in your changes.
 
-If Kernel's merge gate refuses the merge or a release command, nothing ran. It is a stop, not a failure to fix: don't retry, rephrase, split, or work around the command. Follow the `kernel` skill's refusal steps, which own what to retry and when (its one exception for a waiting Allow once included). When it says to wait for Allow once, ask through the question tool with the refusal's link, saying Kernel is waiting for Allow once; when the refusal says nothing new is waiting in Kernel, ask how to proceed instead. When the user says Allow once was pressed, retry as the `kernel` skill says.
+Before a merge, staging or deploy push, or release, refresh the destination repository’s Kernel autonomy settings and use the Kernel skill to report covered actions. Ask for any required approval in the thread. Follow project instructions when no contract applies. Ordinary feature pushes need no report.
 
 ## Waiting
 
