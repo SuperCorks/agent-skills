@@ -7,6 +7,7 @@ import shlex
 
 from .hosts import require
 from .intent import Block, Evidence
+from .python_source import executable_source
 from .shell import LITERAL_DOLLAR, SEPARATORS, assignment, expand, path_for, tokenize
 
 
@@ -55,8 +56,8 @@ COMMAND_BODY = {
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\n": ""}
 
 
-def imports(source):
-    for node in ast.walk(ast.parse(source)):
+def imports(tree, source):
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             yield from (alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
@@ -109,21 +110,31 @@ def inspect_script(path, roots, scan, *, cwd=None, interpreter=""):
     else:
         require(path.is_file() and path.stat().st_size <= 512 * 1024)
         source = path.read_text(encoding="utf-8")
-    reject_send(source, "script")
-    scan.observe(source)
     if interpreter in ("bash", "sh", "zsh") or path.suffix in (".sh", ".zsh"):
         # Starting a script doesn't change the caller's working directory.
         inspect_command(source, str(cwd or path.parent), scan)
         return
-    if (not interpreter.startswith(("python", "pypy")) and path.suffix != ".py"
-            and "python" not in source.partition("\n")[0]):
-        return
-    inspect_imports(source, {path.parent, *roots}, scan)
+    elif (interpreter.startswith(("python", "pypy")) or path.suffix == ".py"
+          or "python" in source.partition("\n")[0]):
+        inspect_python(source, {path.parent, *roots}, scan)
+    else:
+        reject_send(source, "script")
+        scan.observe(source)
 
 
-def inspect_imports(source, roots, scan):
+def inspect_python(source, roots, scan):
+    try:
+        tree = ast.parse(source)
+        operations, clues = executable_source(tree)
+    except (SyntaxError, ValueError, RuntimeError):
+        # A parse failure must not hide a recognizable operation.
+        reject_send(source, "script")
+        scan.observe(source)
+        raise
+    reject_send(operations, "script")
+    scan.observe(clues)
     # Look for local modules, including package initializers. Never import the code.
-    for module in imports(source):
+    for module in imports(tree, operations):
         parts = module.split(".")
         for root in roots:
             for i in range(1, len(parts) + 1):
@@ -131,6 +142,28 @@ def inspect_imports(source, roots, scan):
                 for candidate in (target.with_suffix(".py"), target / "__init__.py"):
                     if scan.exists(candidate):
                         scan.inspect(inspect_script, candidate, roots, scan)
+
+
+def shell_evidence(command, tokens, docs):
+    """Leave literal Python bodies to inspect_python at their execution point."""
+    # Unknown shell expansion or non-Python generated files need the raw scan.
+    if "$(" in command or "`" in command or any(
+        source is None or (target and not target.strip("'\"").endswith(".py"))
+        for target, source in docs.values()
+    ):
+        return command, tokens
+    visible = list(tokens)
+    for i, word in enumerate(tokens):
+        if word == "-c" and i and i + 1 < len(tokens):
+            pos = i - 1
+            while pos and re.fullmatch(r"-[BEsSIuOq]+", tokens[pos]):
+                pos -= 1
+            interpreter = Path(tokens[pos]).name
+            if INTERPRETER.fullmatch(interpreter) and interpreter.startswith(("python", "pypy")):
+                visible[i + 1] = ""
+    if docs or visible != tokens:
+        return " ".join(visible), visible
+    return command, tokens
 
 
 def inspect_command(command, cwd, scan):
@@ -143,20 +176,25 @@ def inspect_command(command, cwd, scan):
                 return
         except (ValueError, StopIteration, KeyError):
             pass  # Still scan the full command and any executable operands.
-    reject_send(command, "command")
-    scan.observe(command)
     if not (SCRIPT.search(command) or re.search(r"\b(?:gws|python[\d.]*|pypy3?|node|bash|zsh|sh)\b", command)):
+        reject_send(command, "command")
+        scan.observe(command)
         return
     root = Path(cwd).expanduser()
     try:
         tokens, docs = tokenize(command)
     except ValueError:
+        reject_send(command, "command")
+        scan.observe(command)
         scan.incomplete = True
         inspect_visible_imports(command, root, scan)
         return
+    visible, words = shell_evidence(command, tokens, docs)
+    reject_send(visible, "command")
+    scan.observe(visible)
     variables = {}
     scan.send_flag |= "--send" in tokens
-    reject_send(" ".join(tokens), "command")
+    reject_send(" ".join(words), "command")
     start = 0
     for i in range(len(tokens) + 1):
         if i == len(tokens) or tokens[i] in SEPARATORS:
@@ -172,13 +210,18 @@ def inspect_command(command, cwd, scan):
             start = i + 1
     if scan.incomplete and ">" in command:
         inspect_visible_imports(command, Path(cwd), scan)
+    if scan.incomplete and words is not tokens:
+        # An unresolved path or an earlier parse failure can prevent a
+        # deferred Python body from reaching inspect_python.
+        reject_send(command, "command")
+        scan.observe(command)
 
 
 def inspect_visible_imports(command, root, scan):
     # An unsupported redirection can still contain an identifiable local
     # Python import. Do not lose that evidence when the full body is unknown.
     for module in re.findall(r"\b(?:from|import)\s+([a-zA-Z_]\w*(?:\.\w+)*)", command)[:40]:
-        scan.inspect(inspect_imports, "import " + module, {root}, scan)
+        scan.inspect(inspect_python, "import " + module, {root}, scan)
 
 
 def inspect_segment(tokens, root, variables, docs, scan):
@@ -194,7 +237,7 @@ def inspect_segment(tokens, root, variables, docs, scan):
                 scan.write(path_for(name, root, variables), source)
             else:
                 require(source is not None)
-                inspect_imports(source, {root}, scan)
+                inspect_python(source, {root}, scan)
             continue
         if i == 0 and assignment(tokens, i, root, variables):
             continue
@@ -236,7 +279,8 @@ def inspect_segment(tokens, root, variables, docs, scan):
                 # The inline program has already been scanned for send operations.
                 break
             if arg == "-c" and interpreter.startswith(("python", "pypy")):
-                inspect_imports(tokens[pos + 1], {root}, scan)
+                inspect_python(tokens[pos + 1], {root}, scan)
+                consumed_until = pos + 2
                 break
             if arg == "-m" and pos + 1 < len(tokens):
                 module = root.joinpath(*tokens[pos + 1].split("."))
@@ -352,6 +396,8 @@ def operation(call, scan):
             require(isinstance(code, str))
             if name == "write_stdin":
                 scan.inspect(inspect_command, code, call.cwd, scan)
+            elif name == "python":
+                scan.inspect(inspect_python, code, {Path(call.cwd)}, scan)
             else:
                 scan.inspect(inspect_code, code, call.cwd, scan)
     return None
