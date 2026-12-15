@@ -100,6 +100,10 @@ STRING_LIST_FIELDS = {"dependsOn", "userNamedFields", "applyFields", "guestsShow
                       "personOrganizationIds", "taskIds", "previousTaskIds"}
 EVENT_CHANGES = {"time", "hold", "cancel"}
 ASANA_LISTING_SOURCE = "Kernel Asana suggestions"
+# Every run reads the local agent thread stores; each one reports its own status.
+THREAD_SOURCES = ("Local agent threads: T3", "Local agent threads: Codex",
+                  "Local agent threads: Claude")
+SOURCE_STATUSES = {"read", "partial", "not applicable", "failed"}
 EVENT_CHANGE_WORDS = {"time": ("move", "time", "reschedul"), "hold": ("hold", "tentative"),
                       "cancel": ("cancel", "delete", "call off")}
 
@@ -256,6 +260,8 @@ class Checker:
             return self.result()
         if not isinstance(self.doc.get("sources"), list):
             self.err(None, "sources must list every source with its status")
+        else:
+            self.check_thread_sources()
         self.items = items
 
         for index, item in enumerate(items):
@@ -489,6 +495,22 @@ class Checker:
                 self.err(item_id, "accepting a Linear card can post the Kernel task link on the "
                                   "Linear issue; leave it pending unless the user approves that "
                                   "(linearBacklinkApproved with their userInstruction)")
+
+    def check_thread_sources(self):
+        statuses = {}
+        for source in self.doc["sources"]:
+            if isinstance(source, dict):
+                name = str(source.get("name", "")).strip().lower()
+                statuses[name] = str(source.get("status", "")).strip().lower().replace("_", " ")
+        for name in THREAD_SOURCES:
+            status = statuses.get(name.lower())
+            if status is None:
+                self.err(None, f"sources must include \"{name}\" (see Local agent threads in "
+                               "references/sources.md); a store this machine lacks is "
+                               "\"not applicable\"")
+            elif status not in SOURCE_STATUSES:
+                self.err(None, f"\"{name}\" status must be read, partial, not applicable or "
+                               "failed")
 
     def asana_listing_incomplete(self):
         for source in self.doc.get("sources") or []:

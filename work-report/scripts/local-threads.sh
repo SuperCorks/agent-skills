@@ -54,7 +54,7 @@ for base in "$HOME"/.claude*/projects; do
   for m in "${MATCHES[@]}"; do
     find "$base" -ipath "*${m}*" -name '*.jsonl' -newermt "$SINCE" 2>/dev/null
   done
-done | grep -v '/subagents/' | sort -u | while read -r f; do
+done | { grep -v '/subagents/' || true; } | sort -u | while read -r f; do
   printf '%s | %s | %s\n' \
     "$(stat -f '%Sm' -t '%Y-%m-%d' "$f")" \
     "$(basename "$(dirname "$f")" | cut -c1-42)" \
@@ -75,22 +75,43 @@ PY
 done | sort
 
 echo "== Codex"
+# Native Codex sessions (Codex Desktop, codex exec). A session matches by title or working
+# directory. Sessions T3 Code started are listed above as T3 threads, and sub-agents belong to
+# their parent, so both are skipped.
 for home in "$HOME"/.codex*/; do
-  index="$home/session_index.jsonl"
-  [ -f "$index" ] || continue
-  python3 - "$index" "$SINCE" "${MATCHES[@]}" <<'PY'
-import json, sys
-index, since, matches = sys.argv[1], sys.argv[2], sys.argv[3:]
-seen = set()
-for line in open(index, errors="ignore"):
-    try: entry = json.loads(line)
-    except ValueError: continue
-    when = str(entry.get("updated_at") or entry.get("created_at") or "")
-    name = entry.get("thread_name") or entry.get("title") or ""
-    cwd = str(entry.get("cwd") or entry.get("workspace") or "")
-    if when >= since and any(m in cwd.lower() or m in name.lower() for m in matches):
-        seen.add((when[:10], name[:95]))
-for row in sorted(seen):
-    print(" | ".join(row))
+  [ -f "$home/session_index.jsonl" ] || [ -d "$home/sessions" ] || continue
+  python3 - "$home" "$SINCE" "${MATCHES[@]}" <<'PY'
+import json, os, sys, datetime
+home, since, matches = sys.argv[1], sys.argv[2], sys.argv[3:]
+names = {}
+index = os.path.join(home, "session_index.jsonl")
+if os.path.exists(index):
+    for line in open(index, errors="ignore"):
+        try: entry = json.loads(line)
+        except ValueError: continue
+        names[entry.get("id")] = (str(entry.get("updated_at") or ""), entry.get("thread_name") or "")
+since_ts = datetime.datetime.fromisoformat(since).timestamp()
+rows, read = set(), set()
+for root, _, files in os.walk(os.path.join(home, "sessions")):
+    for fn in files:
+        path = os.path.join(root, fn)
+        if not fn.endswith(".jsonl") or os.path.getmtime(path) < since_ts: continue
+        try:
+            with open(path, errors="ignore") as fh: meta = json.loads(fh.readline()).get("payload", {})
+        except (ValueError, OSError): continue
+        sid = meta.get("id") or meta.get("session_id")
+        read.add(sid)
+        if meta.get("thread_source") == "subagent" or meta.get("originator") == "T3 Code": continue
+        cwd = str(meta.get("cwd") or "")
+        when, name = names.get(sid, ("", ""))
+        when = max(when, datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat())
+        if any(m in cwd.lower() or m in name.lower() for m in matches):
+            rows.add((when[:10], (name or "(untitled)")[:95], cwd))
+# Indexed sessions whose file was not read above can still match by title.
+for sid, (when, name) in names.items():
+    if sid not in read and when >= since and any(m in name.lower() for m in matches):
+        rows.add((when[:10], name[:95], ""))
+for row in sorted(rows):
+    print(" | ".join(x for x in row if x))
 PY
 done | sort -u

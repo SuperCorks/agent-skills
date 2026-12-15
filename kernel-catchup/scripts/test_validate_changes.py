@@ -16,7 +16,10 @@ ORG = "org-1"
 BASE = {
     "schemaVersion": 1,
     "organization": {"id": ORG, "name": "Northwind"},
-    "sources": [{"name": "Kernel", "status": "read"}],
+    "sources": [{"name": "Kernel", "status": "read"},
+                {"name": "Local agent threads: T3", "status": "read"},
+                {"name": "Local agent threads: Codex", "status": "read"},
+                {"name": "Local agent threads: Claude", "status": "not applicable"}],
     "items": [
         {"id": "S1", "type": "card", "title": "Merge", "action": "merge", "cardId": "c-1",
          "cardVersion": 2, "cardKind": "task", "provider": "slack", "cardOrganizationId": ORG,
@@ -842,6 +845,28 @@ class PassThreeNeon(unittest.TestCase):
                    "cardVersion": 1, "cardKind": "task", "provider": "slack",
                    "cardOrganizationId": ORG, "action": "discard", "guestsShown": ["a@b.c"]})
         self.assertFalse(run(doc)["ok"])
+
+
+class ThreadSources(unittest.TestCase):
+    def test_each_thread_store_is_required(self):
+        for name in ("T3", "Codex", "Claude"):
+            doc = copy.deepcopy(BASE)
+            doc["sources"] = [s for s in doc["sources"]
+                              if s["name"] != f"Local agent threads: {name}"]
+            self.assertIn(f"Local agent threads: {name}", messages(run(doc)))
+
+    def test_a_vague_local_entry_does_not_count(self):
+        doc = copy.deepcopy(BASE)
+        doc["sources"] = [{"name": "Kernel", "status": "read"}, {"name": "Local", "status": "read"}]
+        self.assertIn("Local agent threads: T3", messages(run(doc)))
+
+    def test_thread_store_status_is_checked(self):
+        doc = copy.deepcopy(BASE)
+        doc["sources"][1]["status"] = "skipped"
+        self.assertIn("status must be", messages(run(doc)))
+        for status in ("read", "Partial", "not_applicable", "failed"):
+            doc["sources"][1]["status"] = status
+            self.assertNotIn("Local agent threads", messages(run(doc)))
 
 
 class MembershipUpdates(unittest.TestCase):
