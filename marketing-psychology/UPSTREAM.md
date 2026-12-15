@@ -4,8 +4,10 @@ This skill is vendored from Corey Haines's `coreyhaines31/marketingskills`, fold
 commit `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` (2026-11-26, skill `metadata.version` 2.0.3):
 <https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/marketing-psychology>
 
-`SKILL.md` are unmodified copies. Intentionally not copied: `evals/` (the upstream test
-prompts for the skill).
+The local entry keeps the context and ethics guidance, quick reference and questions.
+The six model sections from the upstream entry now live in `references/` as `strategy.md`,
+`buyers.md`, `persuasion.md`, `pricing.md`, `design.md` and `growth.md`. The entry indexes
+the original model names by topic. The upstream `evals/` are excluded.
 
 It belongs to a set vendored together: `copywriting`, `copy-editing`, `cro`, `ai-seo`,
 `programmatic-seo`, `marketing-psychology`, `product-marketing` and `aso`. These skills read a
@@ -17,9 +19,10 @@ upstream if they are needed.
 To refresh:
 
 1. Clone `coreyhaines31/marketingskills` into a scratch directory and note the new commit.
-2. Replace `SKILL.md` and `references/` with the upstream `skills/marketing-psychology/` copies, without `evals/`.
+2. Diff upstream `skills/marketing-psychology/` against the pinned commit. Apply changes to
+   the matching entry or topic guide, retaining the local index and excluding `evals/`.
 3. Check the diff for hidden text, commands, and anything that sends, publishes, or reads credentials.
-4. Update the commit, date, and version above.
+4. Update the commit, date, and version above. Run `npm run validate -- marketing-psychology` in the catalog.
 
 ## License
 
