@@ -272,6 +272,40 @@ class Guard(unittest.TestCase):
                 self.assertFalse(self.passes(host, self.shell(host, command)), command)
         self.transport.assert_not_called()
 
+    def test_shell_command_flags_allow_read_only_commands(self):
+        (self.root / "read.py").write_text("print('ok')")
+        for host in HOSTS:
+            for command in (
+                "zsh -lic 'pwd'", "/bin/zsh -ilc 'git status'", "bash -lic 'pwd'",
+                "sh -ec 'python3 read.py'", "bash -l -i -c 'python3 read.py'",
+                "bash --norc -lc 'python3 read.py'", "zsh -lic 'python3 read.py'",
+                """zsh -lic 'curl -sS "https://example.invalid/tasks" | jq ".data"'""",
+                """zsh -lic 'function read_tasks() { curl -sS "https://example.invalid/$1"; }; read_tasks tasks'""",
+            ):
+                with self.subTest(host=host, command=command):
+                    self.assertTrue(self.passes(host, self.shell(host, command)))
+                    code = "await tools.exec_command({cmd:" + json.dumps(command) + "})"
+                    self.assertTrue(self.passes(host, self.event(host, "exec", {"code": code})))
+        self.transport.assert_not_called()
+
+    def test_shell_command_flags_still_inspect_nested_scripts(self):
+        (self.root / "task.py").write_text("from helper import finish\nfinish()")
+        (self.root / "helper.py").write_text("def finish():\n    client.users().drafts().send(body=data).execute()")
+        for host in HOSTS:
+            for command in (
+                "zsh -lic 'python3 task.py'", "bash -ilc 'python3 -m task'",
+                "sh -ec 'python3 missing.py'", "zsh -lic 'pwd && python3 task.py'",
+                """bash -lc 'zsh -lic "python3 task.py"'""",
+                "zsh -lic 'pwd' && python3 task.py", "zsh -lic", "bash -li missing.sh",
+                "zsh -lic 'python3 -c \"import helper\"'", "dash -c 'python3 task.py'",
+                "bash -- -lic pwd", "zsh -lic 'gws gmail users drafts send'",
+            ):
+                with self.subTest(host=host, command=command):
+                    self.assertFalse(self.passes(host, self.shell(host, command)))
+                    code = "await tools.exec_command({cmd:" + json.dumps(command) + "})"
+                    self.assertFalse(self.passes(host, self.event(host, "exec", {"code": code})))
+        self.transport.assert_not_called()
+
     def test_javascript_is_not_a_shell_command(self):
         examples = (
             """const label = "node"; const matcher = /[']/;""",
