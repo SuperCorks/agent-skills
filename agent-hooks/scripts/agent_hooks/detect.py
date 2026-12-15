@@ -6,6 +6,7 @@ import re
 import shlex
 
 from .hosts import require
+from .intent import Block, Evidence
 from .shell import LITERAL_DOLLAR, SEPARATORS, assignment, expand, path_for, tokenize
 
 
@@ -15,14 +16,29 @@ SEND = re.compile(
     r"|(?:send|forward|reply)[\w._/-]*?(?:mail|draft)"
     r"|(?:drafts|messages)\s*(?:\(\s*\))?\s*[./\s]+send\b"
     r"|gmail\s+(?:\+send|\+reply(?:-all)?|\+forward)\b"
-    r"|\b(?:sendmail|send_message|send_email|send_raw_email)\s*\("
+    r"|\b(?:sendmail|send_email|send_raw_email)\s*\("
     r"|(?:drafts|messages)\s*\(\s*\)[\s\S]{0,4096}?\.send\s*\("
     r"|['\"](?:drafts|messages)['\"]\s*,\s*['\"]send['\"]"
     r"|['\"]gmail['\"]\s*,\s*['\"]\+(?:send|reply|forward)"
-    r"|\b(?:smtp(?:_ssl)?|smtplib|nodemailer)\b"
+    r"|\b(?:smtp(?:_ssl)?|smtplib|nodemailer)\b[\s\S]{0,4096}?\b(?:send_message|sendmail|send|sendMail)\s*\("
     r"|(?:^|[;&|\s/])(?:sendmail|mailx|msmtp)\s",
     re.I,
 )
+READ_ONLY = re.compile(r"^(?:rg|grep|cat|head|tail|ls|wc|git\s+(?:show|diff|log|status))\s")
+
+
+def literal_read(command):
+    # A single data-only read can mention a send API. Substitutions, pipelines,
+    # redirects and utility flags that can run another process do not qualify.
+    return (READ_ONLY.match(command.lstrip()) and not re.search(
+        r"[;&|<>$`\\\n\r]|--(?:pre|exec|pager|ext-diff|textconv|output)|\s-c\s", command))
+
+
+def reject_send(text, reason):
+    if SEND.search(text):
+        raise Block(reason)
+
+
 SHELL = {"bash", "shell", "shell_command", "exec_command", "run_command", "powershell",
          "functions.exec_command", "terminal", "run_shell_command"}
 CODE = {"exec", "functions.exec", "js", "node_repl", "python", "execute_code", "write_stdin"}
@@ -51,11 +67,11 @@ def imports(source):
                 yield (base + "." + alias.name).lstrip(".")
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if node.func.attr == "send" and re.search(r"gmail|drafts|messages", source, re.I):
-                raise ValueError("indirect send")
+                raise Block("script")
 
 
 @dataclass
-class Scan:
+class Scan(Evidence):
     # None means a write whose contents cannot be determined. Never use the
     # disk copy for such paths, even if a previous invocation inspected it.
     writes: dict[Path, str | None] = field(default_factory=dict)
@@ -70,8 +86,17 @@ class Scan:
     def exists(self, path):
         return path.is_file() or (bool(self.writes) and path.resolve() in self.writes)
 
+    def inspect(self, fn, *args, **kwargs):
+        # A missing file or unsupported grammar is uncertainty, not a send.
+        # Keep inspecting sibling commands and imports for positive evidence.
+        try:
+            fn(*args, **kwargs)
+        except (OSError, SyntaxError, ValueError, IndexError, RuntimeError):
+            self.incomplete = True
+
 
 def inspect_script(path, roots, scan, *, cwd=None, interpreter=""):
+    scan.executable = True
     path = path.expanduser().resolve()
     key = (path, cwd, interpreter)
     if key in scan.seen:
@@ -85,7 +110,8 @@ def inspect_script(path, roots, scan, *, cwd=None, interpreter=""):
     else:
         require(path.is_file() and path.stat().st_size <= 512 * 1024)
         source = path.read_text(encoding="utf-8")
-    require(not SEND.search(source))
+    reject_send(source, "script")
+    scan.observe(source)
     if interpreter in ("bash", "sh", "zsh") or path.suffix in (".sh", ".zsh"):
         # Starting a script doesn't change the caller's working directory.
         inspect_command(source, str(cwd or path.parent), scan)
@@ -105,26 +131,60 @@ def inspect_imports(source, roots, scan):
                 target = root.joinpath(*parts[:i])
                 for candidate in (target.with_suffix(".py"), target / "__init__.py"):
                     if scan.exists(candidate):
-                        inspect_script(candidate, roots, scan)
+                        scan.inspect(inspect_script, candidate, roots, scan)
 
 
-def inspect_command(command, cwd, scan=None):
+def inspect_command(command, cwd, scan):
     require(isinstance(command, str) and command.strip())
-    require(not SEND.search(command))
+    if literal_read(command):
+        return
+    if "gws" in command and "gmail" in command:
+        try:
+            if gws_operation(command) is False:
+                return
+        except (ValueError, StopIteration, KeyError):
+            pass  # Still scan the full command and any executable operands.
+    reject_send(command, "command")
+    scan.observe(command)
     if not (SCRIPT.search(command) or re.search(r"\b(?:gws|python[\d.]*|pypy3?|node|bash|zsh|sh)\b", command)):
         return
     root = Path(cwd).expanduser()
-    tokens, docs = tokenize(command)
-    scan = scan or Scan()
+    try:
+        tokens, docs = tokenize(command)
+    except ValueError:
+        scan.incomplete = True
+        inspect_visible_imports(command, root, scan)
+        return
     variables = {}
-    require(not SEND.search(" ".join(tokens)))
+    reject_send(" ".join(tokens), "command")
     start = 0
+    for i in range(len(tokens) + 1):
+        if i == len(tokens) or tokens[i] in SEPARATORS:
+            segment = tokens[start:i]
+            if segment and segment[0] == "cd" and len(segment) > 1:
+                try:
+                    root = path_for(segment[1], root, variables)
+                except (OSError, ValueError, RuntimeError):
+                    root = Path(".")
+                    scan.incomplete = True
+            elif segment:
+                scan.inspect(inspect_segment, segment, root, variables, docs, scan)
+            start = i + 1
+    if scan.incomplete and ">" in command:
+        inspect_visible_imports(command, Path(cwd), scan)
+
+
+def inspect_visible_imports(command, root, scan):
+    # An unsupported redirection can still contain an identifiable local
+    # Python import. Do not lose that evidence when the full body is unknown.
+    for module in re.findall(r"\b(?:from|import)\s+([a-zA-Z_]\w*(?:\.\w+)*)", command)[:40]:
+        scan.inspect(inspect_imports, "import " + module, {root}, scan)
+
+
+def inspect_segment(tokens, root, variables, docs, scan):
     consumed_until = 0
     for i, word in enumerate(tokens):
         if i < consumed_until:
-            continue
-        if word in SEPARATORS:
-            start = i + 1
             continue
         if word in docs:
             target, source = docs[word]
@@ -136,36 +196,31 @@ def inspect_command(command, cwd, scan=None):
                 require(source is not None)
                 inspect_imports(source, {root}, scan)
             continue
-        if i == start and assignment(tokens, i, root, variables):
+        if i == 0 and assignment(tokens, i, root, variables):
             continue
-        if i == start and word == "unset":
-            for name in tokens[i + 1:]:
-                if name in SEPARATORS:
-                    break
+        if i == 0 and word == "unset":
+            for name in tokens[1:]:
                 variables.pop(name, None)
         if word in (">", ">>") and i + 1 < len(tokens):
             if SCRIPT.search(expand(tokens[i + 1], root, variables)):
                 scan.write(path_for(tokens[i + 1], root, variables), None)
-        if i == start and word == "cd" and i + 1 < len(tokens):
-            root = path_for(tokens[i + 1], root, variables)
         # Retain script inspection for other launchers that take -c or -lc.
         if word in ("-c", "-lc") and i + 1 < len(tokens) and SCRIPT.search(tokens[i + 1]):
             inspect_command(tokens[i + 1], str(root), scan)
         interpreter = Path(word).name
         if not INTERPRETER.fullmatch(interpreter):
-            if i == start and word.startswith(("./", "/", "../", "$")) and SCRIPT.search(expand(word, root, variables)):
+            if i == 0 and word.startswith(("./", "/", "../", "$")) and SCRIPT.search(expand(word, root, variables)):
                 inspect_script(path_for(word, root, variables), {root}, scan, cwd=root)
             continue
-        if i > start and (tokens[start] in ("which", "type", "echo", "printf")
-                          or tokens[start:start + 2] == ["command", "-v"]):
+        if i and (tokens[0] in ("which", "type", "echo", "printf") or tokens[:2] == ["command", "-v"]):
             continue
+        if tokens[i + 1:] not in (["--version"], ["--help"]):
+            scan.executable = True
         for pos in range(i + 1, len(tokens)):
             arg = tokens[pos]
-            if arg in SEPARATORS:
-                break
             if interpreter in ("bash", "sh", "zsh"):
                 if arg == "--":
-                    if pos + 1 < len(tokens) and tokens[pos + 1] not in SEPARATORS:
+                    if pos + 1 < len(tokens):
                         path = path_for(tokens[pos + 1], root, variables)
                         inspect_script(path, {root, path.parent}, scan, cwd=root, interpreter=interpreter)
                         consumed_until = pos + 2
@@ -200,25 +255,34 @@ def inspect_command(command, cwd, scan=None):
             break
 
 
-def inspect_code(code, cwd):
-    # Source text may contain regexes, comments and templates. Only pass actual
-    # shell inputs to shlex. Scan the entire source for direct sends first.
-    require(not SEND.search(code))
+def inspect_code(code, cwd, scan):
+    # Check each command in its shell context and check all surrounding code
+    # for direct sends. JavaScript is not shell syntax.
     words = code.split(None, 1)
     if not words:
         return
     first = words[0]
     if (INTERPRETER.fullmatch(Path(first).name) or first in ("cd", "env", "gswitch", "gws")
             or (first.startswith(("./", "../", "/")) and SCRIPT.fullmatch(first))):
-        inspect_command(code, cwd)
+        inspect_command(code, cwd, scan)
         return
-    scan = Scan()
+    end = 0
     for start in COMMAND_START.finditer(code):
+        if start.start() < end:
+            continue
         quote = start[1]
         body = COMMAND_BODY[quote].match(code, start.end())
-        require(body is not None)
+        if body is None:
+            scan.incomplete = True
+            continue
+        reject_send(code[end:start.end()], "command")
         command = re.sub(r"""\\([\\'"`ntr\n])""", lambda m: ESCAPES.get(m[1], m[1]), body[1])
-        inspect_command(command, cwd, scan)
+        scan.inspect(inspect_command, command, cwd, scan)
+        end = body.end()
+    reject_send(code[end:], "command")
+    if end == 0:
+        scan.executable = True
+        scan.observe(code)
 
 
 def gws_operation(command):
@@ -261,7 +325,7 @@ def gws_operation(command):
     return ("gws" if profile is None else "gswitch " + profile), args
 
 
-def operation(call):
+def operation(call, scan):
     name = call.name.lower()
     if name in {"mcp__codex_apps__gmail_send_email", "mcp__gmail__send_email", "gmail_send_email",
                 "mcp_gmail_send_email"}:
@@ -270,22 +334,27 @@ def operation(call):
         re.search(r"send|reply|forward", str(call.args.get(key, "")), re.I)
         for key in ("action", "method", "operation")
     )):
-        raise ValueError("opaque send")
+        raise Block("tool")
     if name == "manage_task" and call.args.get("Action") == "send_input":
-        inspect_command(call.args["Input"], call.cwd)
+        scan.inspect(inspect_command, call.args["Input"], call.cwd, scan)
     elif name in SHELL or name.endswith(("__exec_command", "__run_command", "__bash")):
         command, = [call.args[k] for k in ("command", "cmd", "CommandLine") if k in call.args]
         require(isinstance(command, str))
-        parsed = gws_operation(command)
+        try:
+            parsed = gws_operation(command)
+        except (ValueError, StopIteration, KeyError):
+            if re.search(r"gmail\s+\+(?:send|reply|forward)", command):
+                raise Block("draft")
+            parsed = None
         if parsed is not None:
             return parsed or None
-        inspect_command(command, call.args.get("workdir") or call.args.get("cwd") or call.cwd)
+        scan.inspect(inspect_command, command, call.args.get("workdir") or call.args.get("cwd") or call.cwd, scan)
     elif name in CODE or name.endswith(("__js", "__execute_code", "__exec")):
         code, = [call.args[k] for k in ("code", "input", "script", "chars", "source") if k in call.args]
         if code or name != "write_stdin":
             require(isinstance(code, str))
             if name == "write_stdin":
-                inspect_command(code, call.cwd)
+                scan.inspect(inspect_command, code, call.cwd, scan)
             else:
-                inspect_code(code, call.cwd)
+                scan.inspect(inspect_code, code, call.cwd, scan)
     return None

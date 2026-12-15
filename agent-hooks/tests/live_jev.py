@@ -5,6 +5,22 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from agent_hooks import jev
 from agent_hooks.email_guard import Email
+from agent_hooks.intent import labels
+
+
+def intent_cases():
+    for name, command, assistant, user, expected in (
+        ("notify", "python notify.py --recipient", "Prepared the final email", "Send the email", True),
+        ("tasks", "python read_tasks.py", "Checking issues", "List the tasks", False),
+        ("unrelated", "python read_tasks.py", "Prepared the final email", "Send the email", False),
+        ("preview", "python notify.py --preview", "Prepare the draft", "Don't send the email", False),
+        ("unclear", "python helper.py", "Reviewing the draft", "Looks good", False),
+    ):
+        messages = [{"role": role, "actions": labels(text) or ["other"]}
+                    for role, text in (("assistant", assistant), ("user", user))]
+        state = {"messages": messages,
+                 "operation": {"actions": labels(command), "inspection_incomplete": True}}
+        yield name, state, expected
 
 
 def cases():
@@ -44,13 +60,14 @@ def main():
     if sys.argv[1:] != ["--live"]:
         raise SystemExit("Pass --live only after approval for synthetic TypeSafe requests.")
     failed = False
-    for name, state, expected in cases():
-        try:
-            actual = jev.authorized(state, jev.post)
-        except Exception:
-            raise SystemExit("No valid Jev response. Stopping.") from None
-        print(name, "pass" if actual == expected else "unexpected decision")
-        failed |= actual != expected
+    for question, examples in ((jev.sending, intent_cases()), (jev.authorized, cases())):
+        for name, state, expected in examples:
+            try:
+                actual = question(state, jev.post)
+            except Exception:
+                raise SystemExit("No valid Jev response. Stopping.") from None
+            print(name, "pass" if actual == expected else "unexpected decision")
+            failed |= actual != expected
     return int(failed)
 
 

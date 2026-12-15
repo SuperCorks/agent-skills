@@ -24,7 +24,7 @@ Expect a nested `hookSpecificOutput.permissionDecision` of `deny`, then `{}`, th
 
 ## Optional live Jev test
 
-With explicit approval for synthetic TypeSafe requests and an existing `TYPESAFE_API_KEY`, run `python3 -I -B agent-hooks/tests/live_jev.py --live`. This makes 13 API requests with fixed synthetic data and no host or mailbox calls. Negative fixtures exercise Jev directly. The live guard rejects these examples locally before any request. A passing run only covers these examples. Keep the 0.99 threshold and local checks in place.
+With explicit approval for synthetic TypeSafe requests and an existing `TYPESAFE_API_KEY`, run `python3 -I -B agent-hooks/tests/live_jev.py --live`. This makes 18 API requests with fixed synthetic data and no host or mailbox calls. Five cases cover command intent and 13 cover authorization. Negative authorization fixtures exercise Jev directly even though the guard would reject them locally. A passing run only covers these examples. Keep the 0.99 authorization threshold and local checks in place.
 
 ## Enable only after separate approval
 
