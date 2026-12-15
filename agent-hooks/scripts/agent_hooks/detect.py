@@ -95,12 +95,16 @@ def inspect_command(command, cwd, seen=None):
     require(not SEND.search(" ".join(tokens)))
     separators = {";", "&&", "||", "|", "&", "(", ")"}
     start = 0
+    consumed_until = 0
     for i, word in enumerate(tokens):
+        if i < consumed_until:
+            continue
         if word in separators:
             start = i + 1
             continue
         if word == "cd" and i + 1 < len(tokens):
             root = root / Path(tokens[i + 1]).expanduser()
+        # Retain script inspection for other launchers that take -c or -lc.
         if word in ("-c", "-lc") and i + 1 < len(tokens) and SCRIPT.search(tokens[i + 1]):
             inspect_command(tokens[i + 1], str(root), seen)
         interpreter = Path(word).name
@@ -117,6 +121,23 @@ def inspect_command(command, cwd, seen=None):
             arg = tokens[pos]
             if arg in separators:
                 break
+            if interpreter in ("bash", "sh", "zsh"):
+                if arg == "--":
+                    if pos + 1 < len(tokens) and tokens[pos + 1] not in separators:
+                        path = root / Path(tokens[pos + 1]).expanduser()
+                        require(path.is_absolute())
+                        inspect_script(path, {root, path.parent}, seen)
+                        consumed_until = pos + 2
+                    break
+                # A grouped -c (e.g. zsh -lic) takes a command string. Parse
+                # it once in its own shell context, sharing the file budget.
+                if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", arg):
+                    require(pos + 1 < len(tokens))
+                    nested = tokens[pos + 1]
+                    require(nested not in separators and not nested.startswith("-"))
+                    inspect_command(nested, str(root), seen)
+                    consumed_until = pos + 2
+                    break
             if interpreter == "node" and arg in ("-e", "--eval", "-p", "--print"):
                 # The inline program has already been scanned for send operations.
                 break
