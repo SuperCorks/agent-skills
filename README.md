@@ -50,7 +50,6 @@ The [Skillland validator](https://github.com/skillland-io/skill-validator) runs 
 | [boulevard](boulevard) | Query Boulevard APIs, discover availability, book sandbox appointments, and compare or sync services/packages |
 | [browser-profile-sync](browser-profile-sync) | Merge Chromium bookmarks and mirror local cookie databases across Chrome, Brave, and Comet on macOS |
 | [browser-skill](browser-skill) | Drive the logged-in Chromium browser through the BrowserSkill `bsk` CLI or MCP server (vendored from bsk; see its UPSTREAM.md) |
-| [browserbase](browserbase) | Browserbase browser automation, Fetch/Search, remote auth contexts, UI QA, debugging, tracing, and platform workflows |
 | [bug-diagnosis](bug-diagnosis) | Diagnose bugs, flaky failures, and performance regressions to an evidence-backed cause without implicitly implementing a fix |
 | [candidate-bakeoff](candidate-bakeoff) | Give N candidates (including Claude vs Codex) one brief, judge them against a hidden rubric, and graft the best parts onto one base; blind-test skill or prompt variants |
 | [change-explainer](change-explainer) | Create evidence-grounded HTML walkthroughs that teach how a bounded code change works |
@@ -173,7 +172,7 @@ git clone --filter=blob:none --sparse https://github.com/supercorks/agent-skills
 cd .agents/skills
 
 # Checkout only the skills you need
-git sparse-checkout set address-pr-comments boulevard browserbase describe-image gtm-manager skills-browser
+git sparse-checkout set address-pr-comments boulevard describe-image gtm-manager skills-browser
 ```
 
 ### Option 3: Copy skills to your project
