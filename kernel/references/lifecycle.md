@@ -28,8 +28,9 @@ proceed until someone or something outside the current conversation acts: a deci
 review other than its pull request, or an external dependency. A question the user can answer in
 this thread is not a blocker. Move it only from `backlog`, `ready`, or `active`, with
 `PATCH /tasks/{taskId}` and `{version, lifecycle: "blocked", blockedReason}`, where the reason names
-what it waits on. When you later resume a task you moved to Blocked and its blocker has cleared,
-move it back to the lifecycle it had before. Leave a task someone else blocked unchanged.
+what it waits on. Client dashboards that share the task show its `blockedReason` to the client, so
+write it for them: no internal names, private context or task keys. When you later resume a task
+you moved to Blocked and its blocker has cleared, move it back to the lifecycle it had before. Leave a task someone else blocked unchanged.
 
 ### Catch-up exception
 

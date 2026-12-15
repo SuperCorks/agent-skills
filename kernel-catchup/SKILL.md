@@ -29,7 +29,7 @@ Sibling skills do the mechanics; read them when installed:
 These hold for every run, whatever the user approves in bulk.
 
 - **Nothing reaches another person.** No Slack, email, Asana or Linear comment, calendar invite,
-  Inbox reply card, task `clientNote`, or report-feedback reply. Proposed replies are drafts in the
+  Inbox reply card, or report-feedback reply. Proposed replies are drafts in the
   user's voice, each with the link to where it would be posted and whether it is a thread reply or
   a new message. The user sends them.
 - **Only task cards are accepted, attached or merged in bulk.** Accepting a calendar-event card
@@ -48,6 +48,10 @@ These hold for every run, whatever the user approves in bulk.
   task back to Ready, or reversing a completion Kernel made by itself, is offered only as its own
   item under the Kernel skill's catch-up exception, and applied only when the user approves it.
   Dropped needs the user's own request.
+- **Blocked reasons are client-facing.** Client dashboards that share a task show a Blocked
+  task's `blockedReason` to the client. Write each one for the client to read: what the work waits
+  on, without internal names, private context, judgments or task keys. The ledger shows every
+  proposed reason word for word and says the client will see it.
 - **One organization per run.** Never attach a card to, or move evidence into, another
   organization's task. Shared Slack workspaces and inboxes hold several clients; a name match is
   not evidence.
