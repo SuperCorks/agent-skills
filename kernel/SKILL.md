@@ -22,7 +22,8 @@ the launch association.
 When starting work on each task or before offering or performing a managed action, read
 [management presets](references/presets.md). Apply thread attachment to confirmed work
 targets, including those discovered later. Check work summaries at completion and meaningful
-pauses. Skip queries solely for disabled actions.
+pauses, and submit the task's [review pack](references/review-packs.md) when you finish its work.
+Skip queries solely for disabled actions.
 
 A non-null organization contract replaces `AGENTS.md` presets. Otherwise use the most specific
 applicable setting. Missing answers default to `ask` in either case. A direct user request
@@ -73,6 +74,7 @@ read only the relevant sections below. For task writes, also read
 - [Capabilities and permissions](references/operations.md) for tasks, people, billing, scheduling, calendars, Inbox, Linear and task merges.
 - [Publishing and portfolio pages](references/publishing.md) for files, public links, feedback, project and organization pages, and LLM.txt.
 - [Thread association and work summaries](references/associations.md) for target selection, handoffs and work notes.
+- [Review packs](references/review-packs.md) for what to submit when you finish a task's work.
 - [Task lifecycle](references/lifecycle.md) for completion, Blocked, In review and catch-up exceptions.
 - [Attachments, metadata and follow-ups](references/task-details.md) for task files and links, title, description, tags and follow-up tasks.
 - [GitHub pull requests](references/pull-requests.md) for linking a PR and moving the task to In review.

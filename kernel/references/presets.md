@@ -14,7 +14,7 @@ Without a contract, use the most specific applicable project, workspace or host-
 | `thread_attachment` | Current thread and each task being worked on. |
 | `task_lifecycle` | Proposed completion, move to Blocked or return from Blocked. |
 | `in_review` | Proposed In review move after opening or linking the task's pull request. |
-| `work_summaries` | Exact Markdown and destination task. Under `off`, skip preparation too. |
+| `work_summaries` | Work notes at completion and meaningful pauses, and the task's review pack when its work is finished: exact Markdown or pack and destination task. Under `off`, skip preparation too. |
 | `github_prs` | Pull request URL and destination task. |
 | `task_attachments` | Each file name or link and destination task. |
 | `task_metadata` | Exact title, description or tag changes and target task. |
