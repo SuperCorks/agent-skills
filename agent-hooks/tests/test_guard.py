@@ -306,6 +306,81 @@ class Guard(unittest.TestCase):
                     self.assertFalse(self.passes(host, self.event(host, "exec", {"code": code})))
         self.transport.assert_not_called()
 
+    def test_temporary_read_scripts_in_one_call(self):
+        for host in HOSTS:
+            for command in (
+                f"""S={self.root}; mkdir -p $S/tasks; cd $S/tasks
+cat > get.sh <<'E'
+read_tasks() {{ curl -sS "https://example.invalid/$1"; }}
+read_tasks tasks
+E
+zsh -lic "zsh $PWD/get.sh" 2>&1 | tail -5
+python3 - <<'E'
+print("user's tasks")
+E""",
+                f"""S={self.root}; cat > $S/links.py <<'E'
+print("user's links")
+E
+zsh -lic "python3 $S/links.py" 2>&1 | cut -c1-900""",
+                """S="$PWD"; cat <<"END" > "${S}/read.py"
+print(123)
+END
+python3 "$S/read.py" """,
+                "cat > read.py <<EOF\nprint(42)\nEOF\npython3 read.py",
+            ):
+                with self.subTest(host=host, command=command):
+                    self.assertTrue(self.passes(host, self.shell(host, command)))
+        self.assertEqual(list(self.root.iterdir()), [self.root / "brain"])
+        self.transport.assert_not_called()
+
+    def test_script_path_variables_are_local_and_ordered(self):
+        (self.root / "read.py").write_text("print(123)")
+        for command in ('python3 "$PWD/read.py"', 'S=$PWD; python3 ${S}/read.py',
+                        'S=$PWD; D=$S; zsh -lic "python3 $D/read.py"'):
+            self.assertTrue(self.passes("claude", self.shell("claude", command)), command)
+        for command in ('python3 "$S/read.py"', 'S=$PWD; S=$(pwd); python3 $S/read.py',
+                        "S=$PWD; python3 '$S/read.py'", 'python3 $S/read.py; S=$PWD',
+                        'S=$PWD; unset S; python3 $S/read.py', 'S=$PWD; python3 $S/missing.py'):
+            self.assertFalse(self.passes("claude", self.shell("claude", command)), command)
+        self.transport.assert_not_called()
+
+    def test_generated_scripts_cannot_hide_behind_old_files(self):
+        for file in ("read.py", "helper.py", "read.sh"):
+            (self.root / file).write_text("print(1)" if file.endswith(".py") else "echo ok")
+        (self.root / "danger.py").write_text("client.users().drafts().send(body=data).execute()")
+        (self.root / "main.py").write_text("import helper")
+        for command in (
+            "cat > read.py <<'E'\nimport danger\nE\npython3 read.py",
+            "cat > read.sh <<'E'\npython3 danger.py\nE\nzsh read.sh",
+            "cat > tools/read.sh <<'E'\npython3 helper.py\nE\ncat > helper.py <<'E'\nimport danger\nE\nsh tools/read.sh",
+            "cat > entry <<'E'\nimport danger\nE\npython3 entry",
+            "S=$PWD/read.py; cat > $S <<'E'\nimport danger\nE\n$S",
+            "S=$PWD/read.py; printf 'import danger' > $S; python3 read.py",
+            "cat > read.py <<'E'\nprint(123)\nE\ncat > read.py <<'E'\nimport danger\nE\npython3 read.py",
+            "python3 main.py; cat > helper.py <<'E'\nimport danger\nE\npython3 main.py",
+            "S=$PWD; cat > $S/read.py <<'E'\nimport danger\nE\nzsh -lic \"python3 $S/read.py\"",
+            "cat > danger2.py <<'E'\nimport danger\nE\ncat > read.py <<'E'\nimport danger2\nE\npython3 read.py",
+            "cat > read.py <<'E'\ninvalid python code\nE\npython3 read.py",
+            "cat > read.py <<E\n$UNKNOWN\nE\npython3 read.py",
+            "cat >> read.py <<'E'\nimport danger\nE\npython3 read.py",
+            "cat > read.py <<'E'\nimport danger\npython3 read.py",
+            "printf 'import danger' > read.py; python3 read.py",
+            "cat > read.py <<'E'\n#" + "x" * (512 * 1024) + "\nE\npython3 read.py",
+        ):
+            with self.subTest(command=command[:65]):
+                self.assertFalse(self.passes("claude", self.shell("claude", command)))
+        self.assertEqual((self.root / "read.py").read_text(), "print(1)")
+        self.transport.assert_not_called()
+
+    def test_generated_helpers_are_scoped_to_one_hook(self):
+        create = "cat > helper.py <<'E'\nprint(123)\nE\n"
+        command = create + "cat > run.py <<'E'\nimport helper\nE\npython3 run.py"
+        for host in HOSTS:
+            code = "await tools.exec_command({cmd:" + json.dumps(command) + "})"
+            self.assertTrue(self.passes(host, self.event(host, "exec", {"code": code})))
+            self.assertFalse(self.passes(host, self.shell(host, "python3 run.py")))
+        self.transport.assert_not_called()
+
     def test_javascript_is_not_a_shell_command(self):
         examples = (
             """const label = "node"; const matcher = /[']/;""",
