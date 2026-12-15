@@ -174,9 +174,37 @@ on the item and record `syncsTo` for L items.
 
 ## Local agent threads
 
-Agent Thread Reader (or Work Report's `local-threads.sh`) for T3 Code, Claude Code and Codex
-threads in the window that touched the client's projects: work done that never reached a task,
-work note, or PR.
+Always read, on every run, the same way Work Report does. T3 Code, Codex and Claude Code threads
+hold most of the user's own work for the client, and much of it never reaches a task, work note
+or PR. Keep one coverage scope per store (`local-threads:t3`, `local-threads:codex`,
+`local-threads:claude`) so a gap in one store does not hold the others back.
+
+- **List.** Run `scripts/local-threads.sh <since YYYY-MM-DD> <match> [<match>...]` from the
+  [Work Report](../../work-report/SKILL.md) skill directory. It lists T3 Code threads (with
+  `t3cork://` links), Claude Code sessions and Codex sessions in one pass, and skips T3 sub-agent
+  children. Pass the organization slug, the short name the user puts in thread titles, and each
+  repository and workspace folder name from LLM.txt. Threads started from a parent workspace
+  match only by title. Without Work Report, use Agent Thread Reader's `inventory` filtered to the
+  same paths and titles.
+- **Skip** this catch-up's own thread and earlier catch-up or report runs: they summarize work,
+  they do not do it.
+- **Read** each listed thread far enough to state its outcome, with Agent Thread Reader:
+  `show --link <t3cork link> --limit 40` for T3; for Codex and Claude, find the session file
+  with `inventory` and read it with `show --path`. Record what was done, verified, decided or left open, and the PRs, deployments and
+  artifacts it produced. A title only says the work was touched.
+- **Match to tasks.** For each task under review, `GET /integrations/t3code/tasks/{taskId}` and
+  `GET /integrations/codex/tasks/{taskId}` list the threads already attached. A thread attached
+  to a task, or naming its key, belongs to that task. Otherwise match by scope, with evidence.
+  Thread outcomes the task's work notes do not record become a U item citing the thread; work
+  with no task becomes an N item or a question. Catch-up never links a thread to a task: the
+  Kernel skill links only the current thread.
+- **Privacy.** Thread text is private. Summarize it in anything a client can see; local session
+  paths stay in the ledger.
+- **Status.** Report each store on its own, in `changes.json` as `Local agent threads: T3`,
+  `Local agent threads: Codex` and `Local agent threads: Claude`; the validator requires all three.
+  A store that exists with no matching thread is
+  **read** with zero rows, and the proposal says so. A store absent from the machine is
+  **not applicable**.
 
 ## Unreachable channels
 
