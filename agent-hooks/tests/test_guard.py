@@ -712,6 +712,38 @@ python3 "$S/read.py" """,
         self.write([rows[0], echo, rows[1], echo | {"lastPrompt": CONFIRM}])
         self.assertTrue(self.passes("claude", self.event("claude")))
 
+    def test_private_keychain_reference(self):
+        from agent_hooks import jev
+        directory = self.root / ".agent-hooks"
+        path = directory / "typesafe-keychain.json"
+        with patch.dict("os.environ", {"HOME": str(self.root)}, clear=True), \
+             patch.object(sys, "platform", "darwin"), patch.object(subprocess, "run") as lookup:
+            with self.assertRaises(OSError):
+                jev.api_key()
+            directory.mkdir(mode=0o700)
+            path.write_text(json.dumps({"service": "synthetic service", "account": "demo"}))
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                jev.api_key()
+            path.chmod(0o600)
+            with patch.object(sys, "platform", "linux"), self.assertRaises(ValueError):
+                jev.api_key()
+            with patch.dict("os.environ", {"TYPESAFE_API_KEY": "from-host"}):
+                self.assertEqual(jev.api_key(), "from-host")
+            lookup.assert_not_called()
+            lookup.return_value.stdout = b"synthetic-key\n"
+            self.assertEqual(jev.api_key(), "synthetic-key")
+            self.assertEqual(lookup.call_args.args[0], [
+                "/usr/bin/security", "find-generic-password", "-s", "synthetic service",
+                "-a", "demo", "-w"])
+            self.assertLess(lookup.call_args.kwargs["timeout"], 1)
+            lookup.return_value.stdout = b""
+            with self.assertRaises(ValueError):
+                jev.api_key()
+            lookup.side_effect = subprocess.TimeoutExpired("security", 1)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                jev.api_key()
+
     def test_http_contract(self):
         from agent_hooks.jev import post
         self.records("claude")
