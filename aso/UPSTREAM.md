@@ -4,8 +4,9 @@ This skill is vendored from Corey Haines's `coreyhaines31/marketingskills`, fold
 commit `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` (2026-11-26, skill `metadata.version` 2.1.0):
 <https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/aso>
 
-`SKILL.md` and `references/` are unmodified copies. Intentionally not copied: `evals/` (the upstream test
-prompts for the skill).
+The local entry links to sections moved into `references/` as
+`listing.md`, `brand-maturity.md` and `platform-rules.md`.
+The original upstream guides remain in place. The upstream `evals/` are excluded.
 
 It belongs to a set vendored together: `copywriting`, `copy-editing`, `cro`, `ai-seo`,
 `programmatic-seo`, `marketing-psychology`, `product-marketing` and `aso`. These skills read a
@@ -17,7 +18,8 @@ upstream if they are needed.
 To refresh:
 
 1. Clone `coreyhaines31/marketingskills` into a scratch directory and note the new commit.
-2. Replace `SKILL.md` and `references/` with the upstream `skills/aso/` copies, without `evals/`.
+2. Diff upstream `skills/aso/` against the pinned commit. Apply changes to the matching
+   entry or guide, retaining the local links. Exclude `evals/`.
 3. Check the diff for hidden text, commands, and anything that sends, publishes, or reads credentials.
 4. Update the commit, date, and version above.
 
