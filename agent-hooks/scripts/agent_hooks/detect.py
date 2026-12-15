@@ -1,10 +1,12 @@
 """Identify candidate operations without running commands, scripts or imports."""
 import ast
+from dataclasses import dataclass, field
 from pathlib import Path
 import re
 import shlex
 
 from .hosts import require
+from .shell import LITERAL_DOLLAR, SEPARATORS, assignment, expand, path_for, tokenize
 
 
 # These are detectors, never proof of authorization.
@@ -52,23 +54,49 @@ def imports(source):
                 raise ValueError("indirect send")
 
 
-def inspect_script(path, roots, seen):
+@dataclass
+class Scan:
+    # None means a write whose contents cannot be determined. Never use the
+    # disk copy for such paths, even if a previous invocation inspected it.
+    writes: dict[Path, str | None] = field(default_factory=dict)
+    seen: set[tuple] = field(default_factory=set)
+    reads: int = 0
+
+    def write(self, path, source):
+        self.writes[path.resolve()] = source
+        require(len(self.writes) <= 40)
+        self.seen.clear()  # An imported helper may have changed.
+
+    def exists(self, path):
+        return path.is_file() or (bool(self.writes) and path.resolve() in self.writes)
+
+
+def inspect_script(path, roots, scan, *, cwd=None, interpreter=""):
     path = path.expanduser().resolve()
-    if path in seen:
+    key = (path, cwd, interpreter)
+    if key in scan.seen:
         return
-    require(len(seen) < 40 and path.is_file() and path.stat().st_size <= 512 * 1024)
-    seen.add(path)
-    source = path.read_text(encoding="utf-8")
+    require(scan.reads < 40)
+    scan.reads += 1
+    scan.seen.add(key)
+    if path in scan.writes:
+        source = scan.writes[path]
+        require(source is not None and len(source.encode()) <= 512 * 1024)
+    else:
+        require(path.is_file() and path.stat().st_size <= 512 * 1024)
+        source = path.read_text(encoding="utf-8")
     require(not SEND.search(source))
-    if path.suffix in (".sh", ".zsh"):
-        inspect_command(source, str(path.parent), seen)
+    if interpreter in ("bash", "sh", "zsh") or path.suffix in (".sh", ".zsh"):
+        # Starting a script doesn't change the caller's working directory.
+        inspect_command(source, str(cwd or path.parent), scan)
         return
-    if path.suffix != ".py" and "python" not in source.partition("\n")[0]:
+    if (not interpreter.startswith(("python", "pypy")) and path.suffix != ".py"
+            and "python" not in source.partition("\n")[0]):
         return
-    inspect_imports(source, {path.parent, *roots}, seen)
+    inspect_imports(source, {path.parent, *roots}, scan)
 
 
-def inspect_imports(source, roots, seen):
+def inspect_imports(source, roots, scan):
     # Look for local modules, including package initializers. Never import the code.
     for module in imports(source):
         parts = module.split(".")
@@ -76,87 +104,99 @@ def inspect_imports(source, roots, seen):
             for i in range(1, len(parts) + 1):
                 target = root.joinpath(*parts[:i])
                 for candidate in (target.with_suffix(".py"), target / "__init__.py"):
-                    if candidate.is_file():
-                        inspect_script(candidate, roots, seen)
+                    if scan.exists(candidate):
+                        inspect_script(candidate, roots, scan)
 
 
-def inspect_command(command, cwd, seen=None):
+def inspect_command(command, cwd, scan=None):
     require(isinstance(command, str) and command.strip())
     require(not SEND.search(command))
     if not (SCRIPT.search(command) or re.search(r"\b(?:gws|python[\d.]*|pypy3?|node|bash|zsh|sh)\b", command)):
         return
     root = Path(cwd).expanduser()
-    lexer = shlex.shlex(command.replace("\\\n", ""), posix=True, punctuation_chars=";&|()\n")
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = ""
-    tokens = [";" if re.fullmatch(r"[;&|()\n]*\n[;&|()\n]*", token) else token for token in lexer]
-    seen = set() if seen is None else seen
+    tokens, docs = tokenize(command)
+    scan = scan or Scan()
+    variables = {}
     require(not SEND.search(" ".join(tokens)))
-    separators = {";", "&&", "||", "|", "&", "(", ")"}
     start = 0
     consumed_until = 0
     for i, word in enumerate(tokens):
         if i < consumed_until:
             continue
-        if word in separators:
+        if word in SEPARATORS:
             start = i + 1
             continue
-        if word == "cd" and i + 1 < len(tokens):
-            root = root / Path(tokens[i + 1]).expanduser()
+        if word in docs:
+            target, source = docs[word]
+            if target:
+                require(not (target.startswith("'") and "$" in target))
+                name, = shlex.split(target)
+                scan.write(path_for(name, root, variables), source)
+            else:
+                require(source is not None)
+                inspect_imports(source, {root}, scan)
+            continue
+        if i == start and assignment(tokens, i, root, variables):
+            continue
+        if i == start and word == "unset":
+            for name in tokens[i + 1:]:
+                if name in SEPARATORS:
+                    break
+                variables.pop(name, None)
+        if word in (">", ">>") and i + 1 < len(tokens):
+            if SCRIPT.search(expand(tokens[i + 1], root, variables)):
+                scan.write(path_for(tokens[i + 1], root, variables), None)
+        if i == start and word == "cd" and i + 1 < len(tokens):
+            root = path_for(tokens[i + 1], root, variables)
         # Retain script inspection for other launchers that take -c or -lc.
         if word in ("-c", "-lc") and i + 1 < len(tokens) and SCRIPT.search(tokens[i + 1]):
-            inspect_command(tokens[i + 1], str(root), seen)
+            inspect_command(tokens[i + 1], str(root), scan)
         interpreter = Path(word).name
         if not INTERPRETER.fullmatch(interpreter):
-            if word.startswith(("./", "/", "../")) and SCRIPT.fullmatch(word) and (
-                i == 0 or tokens[i - 1] in (";", "&&", "||", "|")
-            ):
-                inspect_script(root / word, {root}, seen)
+            if i == start and word.startswith(("./", "/", "../", "$")) and SCRIPT.search(expand(word, root, variables)):
+                inspect_script(path_for(word, root, variables), {root}, scan, cwd=root)
             continue
         if i > start and (tokens[start] in ("which", "type", "echo", "printf")
                           or tokens[start:start + 2] == ["command", "-v"]):
             continue
         for pos in range(i + 1, len(tokens)):
             arg = tokens[pos]
-            if arg in separators:
+            if arg in SEPARATORS:
                 break
             if interpreter in ("bash", "sh", "zsh"):
                 if arg == "--":
-                    if pos + 1 < len(tokens) and tokens[pos + 1] not in separators:
-                        path = root / Path(tokens[pos + 1]).expanduser()
-                        require(path.is_absolute())
-                        inspect_script(path, {root, path.parent}, seen)
+                    if pos + 1 < len(tokens) and tokens[pos + 1] not in SEPARATORS:
+                        path = path_for(tokens[pos + 1], root, variables)
+                        inspect_script(path, {root, path.parent}, scan, cwd=root, interpreter=interpreter)
                         consumed_until = pos + 2
                     break
                 # A grouped -c (e.g. zsh -lic) takes a command string. Parse
                 # it once in its own shell context, sharing the file budget.
                 if re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", arg):
                     require(pos + 1 < len(tokens))
-                    nested = tokens[pos + 1]
-                    require(nested not in separators and not nested.startswith("-"))
-                    inspect_command(nested, str(root), seen)
+                    nested = expand(tokens[pos + 1], root, variables).replace(LITERAL_DOLLAR, "$")
+                    require(nested not in SEPARATORS and not nested.startswith("-"))
+                    inspect_command(nested, str(root), scan)
                     consumed_until = pos + 2
                     break
             if interpreter == "node" and arg in ("-e", "--eval", "-p", "--print"):
                 # The inline program has already been scanned for send operations.
                 break
             if arg == "-c" and interpreter.startswith(("python", "pypy")):
-                inspect_imports(tokens[pos + 1], {root}, seen)
+                inspect_imports(tokens[pos + 1], {root}, scan)
                 break
             if arg == "-m" and pos + 1 < len(tokens):
                 module = root.joinpath(*tokens[pos + 1].split("."))
                 for target in (module.with_suffix(".py"), module / "__main__.py"):
-                    if target.is_file():
-                        inspect_script(target, {root}, seen)
+                    if scan.exists(target):
+                        inspect_script(target, {root}, scan)
                 break
             if arg in ("-c", "-lc", "-", "--help", "--version") or arg.startswith(("<", ">", "|")):
                 break
             if arg.startswith("-"):
                 continue
-            path = root / Path(arg).expanduser()
-            require(path.is_absolute())
-            inspect_script(path, {root, path.parent}, seen)
+            path = path_for(arg, root, variables)
+            inspect_script(path, {root, path.parent}, scan, cwd=root, interpreter=interpreter)
             break
 
 
@@ -172,13 +212,13 @@ def inspect_code(code, cwd):
             or (first.startswith(("./", "../", "/")) and SCRIPT.fullmatch(first))):
         inspect_command(code, cwd)
         return
-    seen = set()
+    scan = Scan()
     for start in COMMAND_START.finditer(code):
         quote = start[1]
         body = COMMAND_BODY[quote].match(code, start.end())
         require(body is not None)
         command = re.sub(r"""\\([\\'"`ntr\n])""", lambda m: ESCAPES.get(m[1], m[1]), body[1])
-        inspect_command(command, cwd, seen)
+        inspect_command(command, cwd, scan)
 
 
 def gws_operation(command):
