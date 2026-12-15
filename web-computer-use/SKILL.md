@@ -9,13 +9,18 @@ description: Coordinate local web work in Chrome, Comet, Brave, and Safari on th
 
 Use this coordination layer before operating a local browser. Prefer an applicable connector, API, or CLI for semantic work unless the user explicitly requests browser interaction.
 
-**In Claude sessions (Claude Code, including inside T3 Code), use Tencent BrowserSkill for page work.** Claude has neither the `chrome:control-chrome` plugin nor native Computer Use there. Read the installed `browser-skill` skill and drive the user's logged-in Chrome or Brave through its `bsk` CLI and extension. It works in its own Agent Window and borrows a user tab only after the user confirms. Run `bsk status --json` first. An empty `browsers` list means no extension is connected; report that rather than installing anything. Each extension-enabled Chrome or Brave profile connects separately, only while one of its windows is open, and `bsk browsers` shows no profile name (Brave even reports itself as `chrome`). To find the connection for the profile chosen below, run `python3 <this skill>/scripts/bsk_profiles.py resolve "<profile name>"` (add `--browser brave` for Brave). It refreshes a list of every profile's instance ID, open or closed, in `~/.local/state/web-computer-use/bsk-profiles.json`; `bsk_profiles.py list` prints it. Pass the returned `instance_id` to `bsk session start --browser <id>` on every new session for the task. This helper-verified mapping is the profile instruction that `browser-skill`'s tabs-and-profiles reference asks for, so do not ask the user to copy it from the popup. When `connected` is false, run the returned `open_command` and poll `bsk browsers` every few seconds until that exact ID appears; never take whichever new connection shows up. Ask the user only when `resolve` fails (`not_found`, `ambiguous`, `unresolved`, or `extension_missing`). Verify the account from a non-secret signed-in label on a relevant page before account-specific work. Treat a `bsk` session as plugin page work: hold a shared `--mode plugin` reservation for that browser, omit `--thread-id` (the helper accepts only Codex task UUIDs), and run `bsk session stop` before releasing, except during a `bsk request-help` handoff (see "Release, hand off, and finish"). For steps that need the desktop (Keeper, passkeys, native dialogs, profile switching, Comet, or Safari), hand the step to the user with `bsk request-help` or delegate it to a Codex worker through `agent-orchestrator`. The plugin and Computer Use guidance below applies to Codex sessions.
+**Claude sessions, including T3 Code.** Read [BrowserSkill setup and profile selection](references/claude.md)
+and the installed `browser-skill` before page work. Reserve shared plugin access before
+connection checks. Verify the exact instance and signed-in account. Use `bsk request-help`
+for user takeover and keep the session alive during handoff. The plugin and native
+Computer Use instructions below apply to Codex sessions.
 
 When available, read the currently installed `chrome:control-chrome` skill before browser work; also read `computer-use:computer-use` before desktop interaction. Resolve their paths from the session's skill catalog; do not hardcode plugin versions or copy their APIs here. If a required skill/tool is unavailable, report that limitation and use only an available, authorized surface.
 
-Chrome, Comet, Brave, and Safari are available on this Mac. Prefer the `chrome:control-chrome` plugin for autonomous page work in a verified **Chrome or Brave** connection because separate agent sessions can work in parallel. Its name does not mean it controls only Chrome: both browsers passed live control tests here. Use Computer Use for Comet and Safari; Comet was not exposed or listed in the installed plugin's browser configuration at the last check. Extension installation alone does not prove a working control connection. A request for a browser fixes that browser, but does not itself prohibit Computer Use in it. An explicit request to use only a particular control surface remains binding.
-
-Read [Plugin connections and named profiles](references/plugin-connections.md) when selecting among profiles, connecting Brave, or checking availability. Chrome's **Default**, **HOP**, and **Corcos.ca** profiles were separately selectable through supported connection metadata; Brave exposed **Work**. Discover these names afresh, select the matching connection, and keep a separate handle for each. Normal plugin page work needs no desktop window/profile switch. These observed labels are not permanent account mappings or instructions to change the user's preferences.
+For autonomous page work, prefer the Chrome plugin on a verified Chrome or Brave
+connection. Use Computer Use for Comet or Safari. Honor explicit browser and control
+surface choices. For availability, Brave or multiple profiles, read
+[plugin connections and named profiles](references/plugin-connections.md).
 
 Choose the Chrome profile in this order:
 
@@ -28,7 +33,9 @@ Do not equate that display name with the on-disk `Default` directory. Chrome may
 
 If the profile is ambiguous or Default is missing, inspect available display names through the UI under an exclusive reservation. If no clear match remains, release the reservation and ask which profile to use; do not create, rename, or silently substitute a profile. `--profile` in the helper records a label only; it does not select or verify a profile.
 
-For Computer Use, switch between **existing Chrome profile windows through Chrome's native macOS Window menu**. Selecting another profile in the avatar/profile picker has intermittently left Computer Use with only a window title, no controls, and no screenshot on this Mac. Select the desired existing window, then obtain fresh state and verify the actual profile, main-window controls, and screenshot before acting. Give agent-created work windows distinct names through **Window → Name Window…** when tab titles are ambiguous; a custom window name is only a routing hint, never proof of profile identity. Read [Chrome profile switching](references/chrome-profiles.md) for the verified procedure, first-use cases, and recovery. Routine switches do not require restarting Chrome or Computer Use.
+For [Chrome profile switching](references/chrome-profiles.md), use the native macOS
+Window menu to select an existing profile window. Verify the profile, controls and
+screenshot from fresh state. A window name alone never proves identity.
 
 Honor explicit browser/profile choices and firm project instructions. Pass `--pinned` and omit fallbacks in those cases. When the choice is open, try suitable browsers immediately in order **Chrome → Comet → Brave → Safari**, skipping browsers that cannot satisfy the task or verified account requirements. Never migrate authentication state to make a fallback work. A browser being free is not evidence of the correct account.
 
@@ -50,12 +57,16 @@ Keep one original contention deadline across candidate browsers and helper retri
 ## Profiles, authentication, and transitions
 
 - Use only the plugin's documented tab APIs, each session's own tabs, or explicitly claimed user tabs. Never operate another agent's tab or assume an old handle survived a handoff. Keep a distinct reservation for each browser used; a Chrome lease does not reserve Brave.
-- For profile UI, Keeper, passkeys, native dialogs, or other desktop-only interaction, use `transition --mode computer-use` first. It relinquishes shared access before waiting; no browser action is allowed while the request is pending. A timed-out upgrade no longer owns its former shared reservation.
-- Switch to Computer Use **before interacting with an authentication flow** that may need Keeper, saved credentials, passkeys, CAPTCHA, approval, or user presence. Preserve the selected browser/profile and target origin. If stuck at sign-in, try Keeper's own autofill or passkey approval UI, confirm the intended account from non-secret labels, and verify sign-in on the target site afterward. Never reveal, copy, type from memory, log, or request passwords, OTPs, or passkey material in chat. If Keeper is locked or requires user presence, prepare the page and hand off.
-- **Passkeys do not work through the Chrome plugin.** When a site requires a passkey or security key, use **native Computer Use with Keeper** before clicking the site's authentication button and throughout the passkey flow. Use the native browser-app controls, not plugin-backed tab, DOM, Playwright, or page-JavaScript APIs, including when the plugin controls Brave. An exclusive Computer Use reservation does not turn a plugin-backed tab call into native Computer Use. Approve through Keeper's UI; if it requires user presence, release the reservation and hand off without switching to another authentication method.
-- Do not assume Keeper is installed or unlocked in every fallback browser. If unavailable, hand the sign-in to the user as "Release, hand off, and finish" describes; do not install extensions, weaken security, change authentication methods, or bypass tool access restrictions to get around the blockage.
-- While holding exclusive Chrome or Brave access, read-only plugin connection/tab checks may establish whether that browser's connection matches the UI-verified profile; do not run simultaneous UI and plugin actions. Return to plugin page work using `transition --mode plugin` only when the profile association is verified and the remaining work needs no desktop UI. This downgrade releases the desktop and retains shared access to the same browser. Otherwise continue through Computer Use.
-- If the plugin cannot connect to the selected profile, follow its supported diagnostics. Use Computer Use for the same browser only when authorized and available; do not repair the plugin, invoke private APIs, or silently change profile/account. Actual platform denials remain binding.
+- Before authentication, profile UI, native dialogs or a mode change, read
+  [desktop transitions and authentication](references/desktop.md). Transition to
+  exclusive browser and desktop access first. Do nothing while waiting. A timed-out
+  upgrade loses the old lease.
+- For passkeys, use native Computer Use with Keeper before clicking the sign-in button
+  and throughout the flow. Never handle secret values or switch authentication methods
+  to get around a block. Release and hand off if the user is needed.
+- Verify the account from non-secret labels and recheck the profile before returning
+  to plugin work. Respect tool denials and never silently switch accounts.
+
 
 ## Release, hand off, and finish
 
@@ -75,6 +86,5 @@ The user's browser-action preferences are to treat non-destructive setup (OAuth 
 
 ## Optional status extension
 
-The [companion Chrome extension](references/extension.md) monitors one browser, selected automatically from the launching app or through a saved manual choice. It displays a translucent robot while that browser has no Computer Use reservation and an opaque robot with a green dot while it has one. Its popup shows that browser's elapsed time, task names, and Codex task links when IDs are known. A compact notice identifies another browser holding the shared desktop. Plugin-only reservations in Chrome or Brave do not light the green dot. An unavailable/stale bridge or unidentified browser shows unknown status, not idle. The extension's display selection does not select or verify the browser/profile used by the agent.
-
-The extension is an observer, not a replacement for acquiring and renewing reservations. It is separate from the **ChatGPT** control extension, and requires its own local setup, described in the reference; do not install it automatically as part of ordinary browser work. It reads no browser content or Codex databases and cannot release locks. Task names are captured at acquisition; old leases without start-time/task metadata remain usable and display the missing information honestly.
+The [status extension](references/extension.md) only observes reservations. Never install
+it automatically or rely on it to reserve access or verify a profile.
