@@ -4,8 +4,11 @@ This skill is vendored from Corey Haines's `coreyhaines31/marketingskills`, fold
 commit `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` (2026-11-26, skill `metadata.version` 2.12.7):
 <https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/ai-seo>
 
-`SKILL.md` and `references/` are unmodified copies. Intentionally not copied: `evals/` (the upstream test
-prompts for the skill).
+The local entry keeps the context questions, evidence standards, index check, audit and cautions.
+Six sections of the upstream entry now live in `references/` as `search-landscape.md`,
+`optimization-pillars.md`, `machine-readable-content.md`, `agent-experiences.md`,
+`citation-formats.md` and `monitoring.md`. Relative links in those sections point to
+the existing, unchanged upstream references. The upstream `evals/` are excluded.
 
 It belongs to a set vendored together: `copywriting`, `copy-editing`, `cro`, `ai-seo`,
 `programmatic-seo`, `marketing-psychology`, `product-marketing` and `aso`. These skills read a
@@ -17,9 +20,10 @@ upstream if they are needed.
 To refresh:
 
 1. Clone `coreyhaines31/marketingskills` into a scratch directory and note the new commit.
-2. Replace `SKILL.md` and `references/` with the upstream `skills/ai-seo/` copies, without `evals/`.
+2. Diff upstream `skills/ai-seo/` against the pinned commit. Apply changes to
+   the matching entry or topic guide, retaining the local index and excluding `evals/`.
 3. Check the diff for hidden text, commands, and anything that sends, publishes, or reads credentials.
-4. Update the commit, date, and version above.
+4. Update the commit, date, and version above. Run `npm run validate -- ai-seo` in the catalog.
 
 ## License
 
