@@ -20,11 +20,18 @@ the run directory, never in a repository.
   "organization": {"id": "<kernel org id>", "name": "Northwind"},
   "window": {"from": "2026-11-30T00:00:00-05:00", "to": "2026-12-07T18:00:00-05:00"},
   "sources": [{"name": "Gmail", "status": "failed", "detail": "sign-in declined"},
-              {"name": "Kernel Asana suggestions", "status": "read"}],
+              {"name": "Kernel Asana suggestions", "status": "read"},
+              {"name": "Local agent threads: T3", "status": "read"},
+              {"name": "Local agent threads: Codex", "status": "read", "detail": "no matching session"},
+              {"name": "Local agent threads: Claude", "status": "not applicable"}],
   "approved": {"ids": ["S1", "S2", "N1"], "userWords": "<the user's reply, verbatim>"},
   "items": []
 }
 ```
+
+`sources` lists every source with its status (`read`, `partial`, `not applicable`, `failed`).
+The validator requires the three local thread stores by these exact names:
+`Local agent threads: T3`, `Local agent threads: Codex` and `Local agent threads: Claude`.
 
 ## Items
 
@@ -155,7 +162,9 @@ preserves them. Never send proposal fields or task placeholders to Kernel.
   "organization": {"id": "org-1", "name": "Northwind"},
   "window": {"from": "2026-11-30T00:00:00-05:00", "to": "2026-12-07T18:00:00-05:00"},
   "sources": [{"name": "Slack", "status": "read"}, {"name": "Gmail", "status": "failed",
-               "detail": "sign-in declined"}],
+               "detail": "sign-in declined"}, {"name": "Local agent threads: T3", "status": "read"},
+              {"name": "Local agent threads: Codex", "status": "read"},
+              {"name": "Local agent threads: Claude", "status": "read"}],
   "items": [
     {"id": "S1", "type": "card", "title": "Merge the two confirmation-email cards", "action": "merge",
      "cardId": "c-1", "cardVersion": 2, "cardKind": "task", "provider": "slack", "cardOrganizationId": "org-1",

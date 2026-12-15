@@ -78,6 +78,8 @@ the project. Prefer it over the slower `agent-thread-reader` sweep.
   from a parent workspace match only by title.
 - **T3 Code store.** T3 Code is read from `statev2.sqlite`. Native sub-agent child threads are
   skipped, because they belong to their parent thread.
+- **Codex sessions** match by title or working directory, in every `~/.codex*` home. Sessions T3
+  Code started appear once, as T3 threads.
 
 ## 4. Verify cheap facts
 
