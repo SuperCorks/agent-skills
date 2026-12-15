@@ -394,7 +394,7 @@ class Checker:
             if "lifecycle" in patch:
                 self.err(item["id"], "lifecycle moves are their own L item")
             if "clientNote" in patch:
-                self.err(item["id"], "clientNote is client-visible; propose it as a D draft")
+                self.err(item["id"], "tasks have no clientNote; clients see a Blocked task's blockedReason")
             if "organizationId" in patch:
                 self.err(item["id"], "a catch-up never moves a task to another organization")
             if "dueDate" in patch:

@@ -281,7 +281,7 @@ class TaskAndLifecycleRules(unittest.TestCase):
 
     def test_client_note_is_refused(self):
         doc = with_item("U1", patch={"clientNote": "Waiting on you"})
-        self.assertIn("client-visible", messages(run(doc)))
+        self.assertIn("tasks have no clientNote", messages(run(doc)))
 
     def test_due_date_on_new_task_needs_user_words(self):
         doc = with_item("N2", draft={"title": "Add filter", "lifecycle": "ready",
