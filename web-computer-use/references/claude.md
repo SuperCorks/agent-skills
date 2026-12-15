@@ -1,0 +1,11 @@
+# Claude sessions with BrowserSkill
+
+**In Claude sessions (Claude Code, including inside T3 Code), use Tencent BrowserSkill for page work.** Claude has neither the `chrome:control-chrome` plugin nor native Computer Use there. Read the installed `browser-skill` skill and drive the user's logged-in Chrome or Brave through its `bsk` CLI and extension. It works in its own Agent Window and borrows a user tab only after the user confirms. Run `bsk status --json` first. An empty `browsers` list means no extension is connected; report that rather than installing anything.
+
+Each extension-enabled Chrome or Brave profile connects separately, only while one of its windows is open, and `bsk browsers` shows no profile name (Brave even reports itself as `chrome`). To find the connection for the profile chosen in the entry file, run `python3 <this skill>/scripts/bsk_profiles.py resolve "<profile name>"` (add `--browser brave` for Brave). It refreshes a list of every profile's instance ID, open or closed, in `~/.local/state/web-computer-use/bsk-profiles.json`; `bsk_profiles.py list` prints it. Pass the returned `instance_id` to `bsk session start --browser <id>` on every new session for the task. This helper-verified mapping is the profile instruction that `browser-skill`'s tabs-and-profiles reference asks for, so do not ask the user to copy it from the popup.
+
+When `connected` is false, run the returned `open_command` and poll `bsk browsers` every few seconds until that exact ID appears; never take whichever new connection shows up. Ask the user only when `resolve` fails (`not_found`, `ambiguous`, `unresolved`, or `extension_missing`). Verify the account from a non-secret signed-in label on a relevant page before account-specific work.
+
+Treat a `bsk` session as plugin page work: hold a shared `--mode plugin` reservation for that browser, omit `--thread-id` (the helper accepts only Codex task UUIDs), and run `bsk session stop` before releasing, except during a `bsk request-help` handoff (see "Release, hand off, and finish").
+
+For steps that need the desktop (Keeper, passkeys, native dialogs, profile switching, Comet, or Safari), hand the step to the user with `bsk request-help` or delegate it to a Codex worker through `agent-orchestrator`. The plugin and Computer Use guidance in the entry file applies to Codex sessions.

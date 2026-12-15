@@ -21,88 +21,9 @@ Build the link you report from the API's actual `reviewUrl`, never from a path y
 
 ## Reconstruct work when needed
 
-Start with Kernel's portfolio, tasks, recorded time, and open drafts. Reuse existing tasks by UUID and preserve billing settings. Search before proposing tasks; proposed tasks stay inside the draft until acceptance.
-
-Use relevant available evidence: dated agent conversations, task work notes, authored Slack or email, meetings, and version history. Follow the relevant reader skills. Reading history does not authorize messages or changes in those sources.
-
-- Exclude work already covered on the same task: add no block when a recorded entry, another open draft, or another block in this draft already spans that task's work around the same time. Never alter recorded time.
-- Agent execution is not a human timesheet. Do not charge an entire background run, overnight wait, deployment queue, or thread lifespan. Deduplicate inherited messages and child-agent work against the parent assignment.
-- Messages and commits establish work, rarely its precise duration. Label reconstructed durations and placement as estimates in the entry's **draft note**, never its work note (see [Work note and draft note](#work-note-and-draft-note)). Retain useful source links, and leave uncertain client attribution unresolved.
-- Do not manufacture work for a client merely because it exists in the portfolio. Mention meaningful coverage gaps.
-
-### Attention evidence from T3 and Kernel
-
-Read both attention logs before estimating durations. Keep every output private, like other
-source history.
-
-1. **T3:** [scripts/t3_attention.py](scripts/t3_attention.py) opens an environment's
-   `userdata/statev2.sqlite` read-only and prints, per thread, the user's views, read aloud
-   listens, messages, approvals and other touches in the window. Run it for every environment
-   with threads in the window: a remote environment keeps its own database, so run it there
-   read-only.
-
-   ```bash
-   python3 scripts/t3_attention.py --db ~/.t3-fork/userdata/statev2.sqlite \
-     --start 2026-11-05T00:00:00-05:00 --end 2026-11-06T00:00:00-05:00 \
-     --read-aloud-dir ~/.t3-fork/userdata/read-aloud > /private/path/t3-local.json
-   ```
-
-2. **Kernel:** [scripts/kernel_attention.py](scripts/kernel_attention.py) reads Kernel's
-   attention ledger for the same window (`GET /attention/observations` and the weeks' coverage,
-   owner-only, `attention:read`) and combines it with every T3 output you pass. It reads
-   `KERNEL_AGENT_API_KEY`, so run it through `zsh -lic` when the key isn't in the environment.
-
-   ```bash
-   python3 scripts/kernel_attention.py \
-     --start 2026-11-05T00:00:00-05:00 --end 2026-11-06T00:00:00-05:00 \
-     --t3 /private/path/t3-local.json --t3 /private/path/t3-remote.json > /private/path/attention.json
-   ```
-
-Estimate from the combined output. Its `threads` keep each T3 thread's messages, touches,
-switches and first plays, and replace `attended` with the union of both logs, so time seen by
-both counts once:
-
-- `t3Minutes` and `kernelMinutes` give each log's own total. `kernelOnly` lists the attended time
-  only Kernel saw, for example from an environment whose database you could not read. A thread
-  with `t3Minutes: null` came only from Kernel: it has no messages or touches, so find its title
-  and messages through the thread reader before using it.
-- `kernelUncountedListenMinutes` is autoplay with no sign of the user nearby. It is not attended
-  time.
-- `outsideT3` holds the ledger's other lanes, each with its organization, project or task hint:
-  - `meeting`: calendar meetings. `measured: false` means the scheduled length, not the actual
-    one. Check recorded time first: a meeting is often already tracked.
-  - `kernel_ui`: time on Kernel pages, by `area`. Planning in Kernel is rarely client work: count
-    it only when the area or entity ties it to a client task.
-  - `send_estimate`: estimated composing time for sent Slack or email messages
-    (`measured: false`). Treat it like the composing allowance around T3 messages, and don't add
-    it again for messages already counted that way.
-  - `foreground`: the app in front, such as a browser, with any hint. Use it for work outside T3,
-    such as browser work during a handoff.
-- `coverage` lists, per local day, the lanes that had time and the standing gaps that apply, such
-  as CLI turns or phone reading that is never collected. Missing time in an uncovered lane is a
-  gap to report, not evidence of no work.
-
-For T3 threads:
-
-- `attended` is the strongest evidence of the user's own time on a thread. It merges two kinds of
-  entry from the attention logs:
-  - Views: the thread on screen in the app in front while the user used it.
-  - Listens: read aloud that the user started, or that autoplay started with other signs of the
-    user nearby.
-- A desktop or web view that ends `idle` stops at the last input. Allow a few minutes of reading
-  after it, never the whole gap.
-- Base each task on its threads' attended time plus composing time around the user's messages,
-  then apply the grouping minimum. Agent run time between touches is not the user's time.
-- Listening to one thread while another is on screen is parallel work: count both.
-- Messages, approvals, and listens show when the work happened. Place blocks at those times.
-- `fallbackUntil` marks the part of the window before the environment kept an attention log.
-  There, estimate from messages and touches as before, helped by:
-  - `switches`: navigating to the thread.
-  - `firstPlays`: the first play of a cached read aloud recording of one of its answers, matched
-    by transcript. Replays and listening time are not recorded.
-- `unmatchedFirstPlays` counts recordings tied to no thread, such as pronunciation previews.
-- Put the basis in the draft note: attended minutes and which log they came from (T3, Kernel or
-  both), plus any lane outside T3 that you used.
+Before estimating time, follow [work reconstruction](references/reconstruction.md) to combine
+T3 and Kernel attention logs, deduplicate work and report coverage gaps. Keep evidence private.
+Agent runtime and background waits do not establish attended time.
 
 ## Work note and draft note
 
@@ -128,40 +49,10 @@ the user asks, and preserve both fields exactly on dates you are not asked to ch
 
 ## Stage the supporting entities
 
-When reconstructing work, stage the actual supporting Codex/T3 Code threads, Asana tasks, Linear
-issues, GitHub issues and pull requests, and relevant HTTP(S) resources on each draft task. A
-source merely mentioned in a conversation is not necessarily work for that task. Confirm the
-relationship from the evidence and preserve unresolved attribution as a gap.
-
-Use the Kernel skill's [Bulk time drafts and staged links](../kernel/SKILL.md#bulk-time-drafts-and-staged-links)
-workflow and the current API guide:
-
-- Save the draft's task and entry rows first. Stage links through
-  `POST /bulk-time-drafts/{draftId}/tasks/{taskRef}/links` with `{version, link}` and
-  `Idempotency-Key`; do not create placeholder live tasks or attach directly to an existing task
-  while the work is awaiting review. Link staging requires `time:write` and `tasks:write`.
-- For thread lookups, use **`draft.tasks[].id` as `taskId`**, including for an existing-task row.
-  The row's `ref`, the parent draft ID, and the live task ID are different identities. Resolve the
-  exact source thread and machine/environment through trusted thread metadata or the relevant
-  reader, then stage the verified `{provider, machineId, lookupId, threadId}` result within its
-  two-minute expiry. T3 threads use `provider:"t3code"` even when their model is Codex; native
-  Codex sessions use `provider:"codex"`. Never select a thread or host by recency alone.
-- Use the native Asana, Linear, GitHub issue, or pull request provider when available; a URL in an
-  entry note does not create that association. Send provider identities and let Kernel resolve
-  metadata. If a source is inaccessible or unverified, retain useful references in notes and
-  report the missing association. Staging starts no agent turn or external task creation.
-- Serialize link writes with other draft edits using each response's aggregate version. After an
-  uncertain response, reuse the same request body and idempotency key, then inspect the draft.
-- Verify the final aggregate has the intended active `tasks[].links` on the correct task rows.
-  Report the staged sources and any gaps alongside the review link. Signed-in acceptance applies
-  the associations with the task changes and time entries atomically; API keys cannot accept.
-
-For regrouping alone, preserve existing links. If task reassignment is requested, moving all its
-entries so the source row becomes orphaned carries its active links to the replacement; moving
-only some entries leaves the links on the retained source. Re-read the resulting rows and stage
-additional associations only when the evidence supports them. Removing a task or its last entry
-excludes its links from acceptance. A plain link removal uses the draft link DELETE endpoint and
-retains the removed row in history.
+When reconstructing work, follow [staging](references/staging.md) to verify and stage supporting
+threads, trackers and links on draft tasks. Read it also for reassignment or link removal.
+Use Kernel's [Bulk time drafts and staged links](../kernel/SKILL.md#bulk-time-drafts-and-staged-links)
+and the current API guide. Regrouping alone preserves existing links. Leave acceptance to the signed-in user.
 
 ## Group into useful blocks
 
@@ -177,29 +68,7 @@ Compute counts and totals from the actual plan. Report the before/after total an
 
 ## Regroup an existing day
 
-The offline helper [scripts/regroup.py](scripts/regroup.py) plans grouping from a complete current draft snapshot. It makes no API calls and needs no credentials:
-
-```bash
-python3 scripts/regroup.py /private/path/before.json \
-  --date 2026-10-24 --out /private/path/plan.json
-```
-
-It groups active entries on the selected local date, retains one entry per group, plans soft removal of the redundant fragments, and computes totals and approximate placement. The retained entry's work note joins the fragments' own notes; the grouping disclosure (fragment count, minimum applied, approximate placement) and the fragments' previous draft notes go in its draft note. An operation with `needsWorkNote: true` has no work note to keep: write a client-facing one before applying. Review its intervals before applying. It does not estimate missing work.
-
-Apply through Kernel's live public API:
-
-- Recheck the snapshot before the first write; regenerate the plan if state changed.
-- Patch each retained entry before removing its siblings so its task remains referenced. Keep the existing draft and review link.
-- Mutate sequentially using the aggregate version returned by the previous operation. Persist each exact request body and unique Idempotency-Key before sending; reuse them only for an identical uncertain retry. On conflict, reread and reconcile.
-- Save progress. If interrupted, reconcile current entries with the plan before resuming; never assume earlier writes failed. Stop on persistent errors and report what landed and what remains. Do not discard the draft as recovery.
-
-Read the final aggregate, then verify against the original snapshot and the exact applied plan:
-
-```bash
-python3 scripts/regroup.py /private/path/before.json \
-  --date 2026-10-24 --verify /private/path/after.json --plan /private/path/plan.json
-```
-
-The check covers untouched dates, task definitions (including their staged link snapshots), retained entry identity and billing, planned removals, minimum duration, and computed totals. Return the [review link](#review-link) built from the API's actual `reviewUrl`, with a short account of the affected dates, block count, minimum, total changes, staged sources, and association gaps. Acceptance stays with the user.
+For an existing draft, follow [regrouping](references/regroup.md) to plan, apply and verify
+the selected dates against the original snapshot. Keep the existing draft and review link.
 
 Keep private snapshots, source history, credentials, and client-specific examples outside this skill folder.

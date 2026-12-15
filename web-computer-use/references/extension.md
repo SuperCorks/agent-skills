@@ -1,5 +1,9 @@
 # Chrome status extension
 
+The extension is separate from the ChatGPT control extension. It reads no browser
+content or Codex databases and cannot release locks. Selecting a browser to monitor
+does not select a control connection or establish profile identity.
+
 The bundled Manifest V3 extension is optional. Chrome starts the Python native host on demand and exchanges JSON over stdin/stdout. There is no listening network port or separately installed daemon. The host runs with the user's normal macOS permissions, but its exposed protocol only reads the fixed reservation store and reports the launching browser's identity; it is not an OS filesystem sandbox.
 
 ## What it shows
