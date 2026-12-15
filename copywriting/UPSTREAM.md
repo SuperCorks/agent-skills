@@ -4,10 +4,11 @@ This skill is vendored from Corey Haines's `coreyhaines31/marketingskills`, fold
 commit `2bf95edb4ebd37198ab7fd18b99ba95c2145ec64` (2026-11-26, skill `metadata.version` 2.3.6):
 <https://github.com/coreyhaines31/marketingskills/tree/2bf95edb4ebd37198ab7fd18b99ba95c2145ec64/skills/copywriting>
 
-`references/` is an unmodified copy. `SKILL.md` is unmodified except for one local addition: the paragraph
-between the `<!-- local-addition:start -->` and `<!-- local-addition:end -->` markers at the end of "Claims
-Must Be Supportable", which requires product claims to be proven from the product and runs `claim-audit`.
-Intentionally not copied: `evals/` (the upstream test prompts for the skill).
+The local entry links to sections moved into `references/` as
+`techniques.md`, `pages.md` and `page-output.md`.
+The original upstream guides remain in place. The upstream `evals/` are excluded.
+The local addition inside the `local-addition` markers keeps the product evidence and
+`claim-audit` instructions under “Claims Must Be Supportable”.
 
 It belongs to a set vendored together: `copywriting`, `copy-editing`, `cro`, `ai-seo`,
 `programmatic-seo`, `marketing-psychology`, `product-marketing` and `aso`. These skills read a
@@ -19,8 +20,8 @@ upstream if they are needed.
 To refresh:
 
 1. Clone `coreyhaines31/marketingskills` into a scratch directory and note the new commit.
-2. Replace `SKILL.md` and `references/` with the upstream `skills/copywriting/` copies, without `evals/`, then
-   paste the local-addition section back unchanged at the end of "Claims Must Be Supportable".
+2. Diff upstream `skills/copywriting/` against the pinned commit. Apply changes to the matching
+   entry or guide, retaining the local links and the marked local addition. Exclude `evals/`.
 3. Check the diff for hidden text, commands, and anything that sends, publishes, or reads credentials.
 4. Update the commit, date, and version above.
 
