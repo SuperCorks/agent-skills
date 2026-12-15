@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, posix, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { parser } from '@lezer/markdown';
 import { getRule, skillNameOf, validateSkill } from '@skillland/validator';
 
 const manifest = /^[^./][^/]*\/skill\.md$/i;
@@ -64,6 +65,55 @@ function readBundle({ dir, paths, fileName }) {
   return files;
 }
 
+const missingLink = 'Restore the missing bundled file or fix its link';
+const siblingLink = 'Check sibling dependencies for selective installs';
+
+function relativeTarget(file, url) {
+  // Lezer returns source text, including angle brackets and escaped punctuation.
+  const path = url.replace(/^<(.*)>$/, '$1').replace(/\\([\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e])/g, '$1')
+    .split(/[?#]/, 1)[0];
+  if (!path || /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(path)) return;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    decoded = path; // A literal percent can be part of a filename.
+  }
+  return posix.join(posix.dirname(file), decoded).replace(/\/$/, '');
+}
+
+// Skillland checks outgoing links in SKILL.md. Scan the rest of the bundle
+// once per file, including unlinked guides. Never open a link destination.
+function bundledLinks({ files, fileName }) {
+  const targets = new Set([fileName, '.']);
+  for (const file of Object.keys(files)) {
+    targets.add(file);
+    for (let dir = posix.dirname(file); dir !== '.'; dir = posix.dirname(dir)) targets.add(dir);
+  }
+  const findings = [];
+  for (const [file, text] of Object.entries(files)) {
+    if (!/\.(md|mdx|markdown)$/i.test(file) || !text.includes(']')) continue;
+    let line = 1, offset = 0;
+    parser.parse(text).iterate({
+      enter(node) {
+        if (node.name === 'Autolink') return false;
+        if (node.name !== 'URL') return;
+        const target = relativeTarget(file, text.slice(node.from, node.to));
+        if (!target || targets.has(target)) return;
+        const sibling = target === '..' || target.startsWith('../');
+        for (; offset < node.from; offset++) {
+          if (text[offset] === '\n') line++;
+        }
+        findings.push({
+          ruleId: 'broken-links', level: sibling ? 'warning' : 'error', file, line,
+          title: sibling ? siblingLink : missingLink,
+        });
+      },
+    });
+  }
+  return findings;
+}
+
 function inspect(skill, others) {
   const { name, skillMd, fileName } = skill;
   if (!fileName) {
@@ -90,11 +140,12 @@ function inspect(skill, others) {
     const missing = localOnly === skillMd ? link : validateSkill({ ...input, skillMd: localOnly })
       .findings.find(f => f.ruleId === 'broken-links');
     if (missing) {
-      Object.assign(link, { level: 'error', line: missing.line, title: 'Restore the missing bundled file or fix its link' });
+      Object.assign(link, { level: 'error', line: missing.line, title: missingLink });
     } else {
-      link.title = 'Check sibling dependencies for selective installs';
+      link.title = siblingLink;
     }
   }
+  findings.push(...bundledLinks(input));
   return { name, fileName, score: report.score, grade: report.grade, findings };
 }
 
