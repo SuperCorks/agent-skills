@@ -33,7 +33,11 @@ Confirm the hosts, scope, trusted install location and permission to submit the 
 1. Use a stable, user-controlled copy of the skill, normally `~/.agents/skills/agent-hooks`. Keep the entire scripts directory together. Use the real absolute paths of the reviewed Python executable and hook script. Do not use a project-relative interpreter or an editable checkout controlled by a different user.
 2. Inspect existing hooks, including workspace and plugin sources, for duplicates and argument rewrites. Back up the target configuration privately. Merge only the entry below and review the diff. Keep all other events and matchers. Avoid automatic shell interpolation of hook input.
 3. Start with the offline command. After approval for live evaluation, provide `TYPESAFE_API_KEY` to the hook through the host's approved secret mechanism or an existing private environment. Never put the key in JSON, command arguments, logs or the repository. Remove only the ` --dry-run` suffix. Missing keys deny sends.
-4. Keep the hook synchronous, with a host timeout of 10 seconds. The parent allows the worker four seconds for stdin, parsing, local checks and network combined. The HTTP socket timeout is 1.5 seconds. Worker errors, malformed output and timeouts produce a generic denial. A missing interpreter, host timeout or parent crash can still bypass the hook.
+4. Keep the hook synchronous, with a host timeout of 10 seconds. The parent allows the worker four seconds for stdin, parsing, local checks and network combined. The HTTP socket timeout is 1.5 seconds. Worker errors, malformed output and timeouts produce a fixed denial. A missing interpreter, host timeout or parent crash can still bypass the hook.
+
+### macOS hosts without a login shell
+
+A successful shell test does not prove a desktop hook inherited the same environment. When the host lacks `TYPESAFE_API_KEY`, an approved installation can reference an existing TypeSafe generic password in Keychain. Use a private `~/.agent-hooks/` directory (0700) and a user-owned `typesafe-keychain.json` file (0600) inside it containing only the two existing lookup labels, for example `{"service":"Example TypeSafe","account":"demo"}`. Never put the secret in this file. The hook does not source shell profiles, search other entries, store keys or change permissions. It allows 750 ms for the lookup. Missing access denies verification. To remove this fallback, remove only that reference file and retain the Keychain item and replay ledger.
 
 ### Codex and T3
 
