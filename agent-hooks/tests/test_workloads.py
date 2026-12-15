@@ -80,10 +80,10 @@ def event(host, root, command, embedded=False):
 
 
 class Workloads(unittest.TestCase):
-    @patch("agent_hooks.intent.intent_messages", return_value=[("user", "Please check the tasks")])
+    @patch("agent_hooks.intent.intent_messages", return_value=[("assistant", "Email guard saw a send")])
     def test_routine_work_does_not_depend_on_jev(self, messages):
         self.check_corpus()
-        messages.assert_called()
+        messages.assert_not_called()
 
     def test_offline_corpus(self):
         self.check_corpus()

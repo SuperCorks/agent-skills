@@ -37,7 +37,7 @@ The next human message must independently authorize that exact send. For this sy
 | Direct `mcp__codex_apps__gmail_send_email`, `mcp__gmail__send_email`, `mcp_gmail_send_email` or `gmail_send_email` | Eligible only with the exact inline schema below and full evidence. |
 | Single literal `gws gmail +send`, optionally prefixed with `gswitch run <profile> --` | Eligible with explicit `--from`, `--to`, `--subject`, `--body`, optional `--cc`, `--bcc`, `-a` or `--attach`. Use plain POSIX literals. |
 | Stored draft ID, raw API send, automatic reply or forward, detected script or nested code send | Deny. The final message cannot be bound to the call. |
-| Ambiguous command without a recognized send | Ask Jev when relevant context is available. A valid score below 0.90 leaves normal permissions in place. |
+| Ambiguous command without a recognized send | Check for a delivery action and a mail keyword in the last three readable messages. Without both, leave normal permissions in place. |
 | Recognized send with missing evidence, malformed input, Jev error or timeout, used confirmation, inaccessible state | Deny. Keep the draft unsent. |
 
 The direct schema has string fields `from_address`, `to`, `subject`, optional string fields `cc` and `bcc`, optional `attachment_files` as a list of paths, and `payload` shaped like `{"mime_type":"text/plain","body":{"content":"…"}}`. Unknown fields deny. The Gmail connector's `send_draft` only supplies a mutable draft ID. The hook neither reads a mailbox nor assumes an earlier draft snapshot is still current.
@@ -46,9 +46,12 @@ The direct schema has string fields `from_address`, `to`, `subject`, optional st
 
 The guard uses two separate [Jev Noul questions](https://docs.typesafe.ai/primitives/noul) through the [System One API](https://docs.typesafe.ai/api/system-one). Each invocation asks at most one question. Neither threshold has been calibrated on real mail.
 
-**Is this command sending email?** Known sends skip this question. For ambiguous scripts and commands, the guard looks for mail or delivery clues in the operation and nearby conversation. It extracts ordered labels locally, such as `script`, `notify`, `read` and `tasks`. Jev gets the operation labels, whether inspection was incomplete and up to three recent messages represented by role and labels only. The reader looks back ten minutes at most, stopping at the previous user turn. It excludes tool results and thinking. An earlier discussion of email alone should never identify a task read as a send.
+**Is this command sending email?** Known sends skip this question and always face the local checks. The guard only considers an ambiguous operation when both conditions hold.
 
-A valid probability of 0.90 or higher blocks the likely send because the exact email cannot be verified. Lower scores, including uncertainty, leave normal permissions in place. A missing script alone is insufficient to block. An uninspectable operation with both mail and send clues still blocks locally. Missing context blocks suspicious mail actions or opaque mail scripts. If Jev fails, a command with mail clues or a delivery action in a mail conversation blocks. A service failure alone leaves unrelated commands alone.
+- At least one of the last three readable messages within ten minutes contains a mail term such as `mail`, `email`, `Gmail`, `inbox` or `SMTP`. User messages, assistant updates and visible forwarded agent messages all count. Thinking, tool calls and tool results are excluded. Words like `draft`, `recipient` and `send` alone do not qualify.
+- The operation itself contains a delivery clue such as `send`, `forward` or `notify`. A private time draft API write has no such clue, even if an assistant just discussed the email guard.
+
+Jev receives only ordered action labels, message roles and whether inspection was incomplete. A valid probability of 0.90 or higher blocks the likely send because the exact email cannot be verified. Lower scores leave normal permissions in place. A service failure during classification blocks the suspected send. An unreadable mail command with an explicit `--send` flag blocks locally even without conversation context. Within the keyword window, incomplete inspection combined with mail and send clues also blocks locally. An indirect send with no visible delivery clue or no recent mail discussion may go undetected.
 
 **Did the user authorize this exact send?** For a supported send, the shared policy compares the locally reconstructed review with the transcript and checks the latest human wording. Only a match reaches this second question. Jev must return a valid affirmative probability of at least 0.99. A service failure, including missing credits, denies the send.
 

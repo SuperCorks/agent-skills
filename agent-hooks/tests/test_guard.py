@@ -269,14 +269,18 @@ class Guard(unittest.TestCase):
                     transport = (Mock(side_effect=response) if isinstance(response, Exception)
                                  else Mock(return_value=response))
                     self.assertEqual(decide(host, event, transport=transport), failure)
-                    transport.assert_called_once()
+                    if failure:
+                        transport.assert_called_once()
+                    else:
+                        transport.assert_not_called()
             self.transcript.unlink()
             self.assertIsNone(decide(host, self.shell(host, "python3 build.py"), transport=self.transport))
-            self.assertEqual(decide(host, self.shell(host, "python3 gmail.py"), transport=self.transport), "opaque")
+            self.assertUncertain(host, self.shell(host, "python3 gmail.py"))
+            self.assertEqual(decide(host, self.shell(host, "python3 gmail.py --send"), transport=self.transport), "opaque")
             self.assertEqual(decide(host, self.event(host), transport=self.transport), "context")
         self.transport.assert_not_called()
 
-    def test_intent_context_excludes_tools_thinking_and_forwarded_text(self):
+    def test_visible_agent_messages_count_but_tools_and_thinking_do_not(self):
         for host in HOSTS:
             event = self.shell(host, "python3 notify.py", "Check tasks")
             rows = self.records(host, review="Read tasks", human="Check tasks", proposal=event.get("toolCall"))
@@ -293,15 +297,16 @@ class Guard(unittest.TestCase):
             self.write(rows)
             transport = Mock(return_value=intent_score(.5))
             self.assertIsNone(decide(host, event, transport=transport))
-            self.assertEqual(transport.call_args.args[0]["state"]["messages"], [
-                {"role": role, "actions": ["read", "tasks"]} for role in ("assistant", "user")])
+            transport.assert_not_called()
             event = self.shell(host, "python3 notify.py", "[T3 Code: agent] " + hidden)
-            self.records(host, human="[T3 Code: agent] " + hidden, proposal=event.get("toolCall"))
+            self.records(host, review="Read tasks", human="[T3 Code: agent] " + hidden, proposal=event.get("toolCall"))
             transport.reset_mock()
             self.assertIsNone(decide(host, event, transport=transport))
-            transport.assert_not_called()
+            transport.assert_called_once()
+            self.assertEqual(transport.call_args.args[0]["state"]["messages"][-1],
+                             {"role": "assistant", "actions": ["send", "email"]})
 
-    def test_intent_bounds_context_and_keeps_the_user(self):
+    def test_intent_uses_the_latest_three_readable_messages_regardless_of_role(self):
         for host in HOSTS:
             event = self.shell(host, "python3 notify.py", "Ok proceed")
             rows = self.records(host, review="Old draft", human="Ok proceed", proposal=event.get("toolCall"))
@@ -319,9 +324,44 @@ class Guard(unittest.TestCase):
             transport = Mock(return_value=intent_score(.5))
             self.assertIsNone(decide(host, event, transport=transport))
             self.assertEqual(transport.call_args.args[0]["state"]["messages"], [
-                {"role": "user", "actions": ["other"]},
+                {"role": "assistant", "actions": ["send", "email"]},
                 {"role": "assistant", "actions": ["read", "tasks"]},
                 {"role": "assistant", "actions": ["test"]}])
+            self.write(rows + [rows[-1]])
+            transport.reset_mock()
+            self.assertIsNone(decide(host, event, transport=transport))
+            transport.assert_not_called()
+
+    def test_keyword_gate_on_both_sides(self):
+        for host in HOSTS:
+            for word in ("mail", "EMAIL", "e-mails", "Gmail", "mailbox", "SMTP", "inbox"):
+                for human, review in (("Check " + word, "Ok"), ("Ok", "Check " + word)):
+                    event = self.shell(host, "python3 notify.py", human)
+                    self.records(host, review=review, human=human, proposal=event.get("toolCall"))
+                    transport = Mock(return_value=intent_score(1))
+                    self.assertEqual(decide(host, event, transport=transport), "intent")
+                    transport.assert_called_once()
+            for text, age in (("Send draft to recipients", 1), ("voicemail and chainmail", 1),
+                              ("Email the report", 601)):
+                event = self.shell(host, "python3 notify.py", text)
+                self.records(host, review="Check tasks", human=text, age=age, proposal=event.get("toolCall"))
+                self.assertTrue(self.passes(host, event))
+        self.transport.assert_not_called()
+
+    def test_nightly_time_draft_is_not_a_delivery(self):
+        (self.root / "post.py").write_text("call('POST', '/bulk-time-drafts', body)")
+        for host in HOSTS:
+            for command, review in (
+                ("cat > build.py <<EOF\nnotes = '$COUNT emails to send'\nEOF\npython3 build.py", "Planning tasks"),
+                ('zsh -lic "cd $PWD && python3 post.py"', "The email guard blocked this. No send involved."),
+                ("python3 -c \"# no message or email is sent\ncall('POST','/bulk-time-drafts',body)\"",
+                 "The email guard flagged a possible send."),
+            ):
+                event = self.shell(host, command, "Create the nightly time draft")
+                self.records(host, review=review, human="Create the nightly time draft",
+                             proposal=event.get("toolCall"))
+                self.assertTrue(self.passes(host, event))
+        self.transport.assert_not_called()
 
     def test_private_denial_reasons(self):
         for host in HOSTS:
@@ -417,9 +457,9 @@ class Guard(unittest.TestCase):
         for host in HOSTS:
             for command in (
                 "zsh -lic 'python3 task.py'", "bash -ilc 'python3 -m task'",
-                "sh -ec 'python3 mail.py'", "zsh -lic 'pwd && python3 task.py'",
+                "sh -ec 'python3 mail.py --send'", "zsh -lic 'pwd && python3 task.py'",
                 """bash -lc 'zsh -lic "python3 task.py"'""",
-                "zsh -lic 'pwd' && python3 task.py", "bash -li mail.sh",
+                "zsh -lic 'pwd' && python3 task.py", "bash -li mail.sh --send",
                 "zsh -lic 'python3 -c \"import helper\"'", "dash -c 'python3 task.py'",
                 "zsh -lic 'gws gmail users drafts send'",
             ):
@@ -485,12 +525,12 @@ python3 "$S/read.py" """,
             "python3 main.py; cat > helper.py <<'E'\nimport danger\nE\npython3 main.py",
             "S=$PWD; cat > $S/read.py <<'E'\nimport danger\nE\nzsh -lic \"python3 $S/read.py\"",
             "cat > danger2.py <<'E'\nimport danger\nE\ncat > read.py <<'E'\nimport danger2\nE\npython3 read.py",
-            "cat > mail.py <<'E'\ninvalid python code\nE\npython3 mail.py",
-            "cat > mail.py <<E\n$UNKNOWN\nE\npython3 mail.py",
+            "cat > mail.py <<'E'\ninvalid python code\nE\npython3 mail.py --send",
+            "cat > mail.py <<E\n$UNKNOWN\nE\npython3 mail.py --send",
             "cat >> read.py <<'E'\nimport danger\nE\npython3 read.py",
             "cat > read.py <<'E'\nimport danger\npython3 read.py",
             "printf 'import danger' > read.py; python3 read.py",
-            "cat > mail.py <<'E'\n#" + "x" * (512 * 1024) + "\nE\npython3 mail.py",
+            "cat > mail.py <<'E'\n#" + "x" * (512 * 1024) + "\nE\npython3 mail.py --send",
         ):
             with self.subTest(command=command[:65]):
                 self.assertFalse(self.passes("claude", self.shell("claude", command)))
@@ -529,8 +569,8 @@ python3 "$S/read.py" """,
             for code in (
                 f"await tools.{TOOL}({{}})",
                 f"const command = `{COMMAND}`;",
-                'await tools.exec_command({cmd: "python3 $ROOT/mail.py"})',
-                'execSync("bash mail.sh")',
+                'await tools.exec_command({cmd: "python3 $ROOT/mail.py --send"})',
+                'execSync("bash mail.sh --send")',
             ):
                 with self.subTest(host=host, code=code):
                     self.assertFalse(self.passes(host, self.event(host, "exec", {"code": code})))
@@ -562,7 +602,7 @@ python3 "$S/read.py" """,
         (self.root / "wrap.sh").write_text("python3 task.py")
         (self.root / "wrapped.py").write_text("subprocess.run(['gws','gmail','users','drafts','send'])")
         for host in HOSTS:
-            for command in ("python3 task.py", "gswitch run demo -- python task.py", "python3 unavailable_mail.py",
+            for command in ("python3 task.py", "gswitch run demo -- python task.py", "python3 unavailable_mail.py --send",
                             "python3 -B ./task.py", "bash -lc 'python task.py'", "./task.py",
                             "python -c 'from helper import finish; finish()'", "python -m task",
                             "sh wrap.sh", "python wrapped.py", "gws gmail users 'drafts' 'send'",
