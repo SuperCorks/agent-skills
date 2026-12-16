@@ -5,7 +5,7 @@ Start with Kernel's portfolio, tasks, recorded time, and open drafts. Reuse exis
 Use relevant available evidence: dated agent conversations, task work notes, authored Slack or email, meetings, and version history. Follow the relevant reader skills. Reading history does not authorize messages or changes in those sources.
 
 - Exclude work already covered on the same task: add no block when a recorded entry, another open draft, or another block in this draft already spans that task's work around the same time. Never alter recorded time.
-- Agent execution is not a human timesheet. Do not charge an entire background run, overnight wait, deployment queue, or thread lifespan. Deduplicate inherited messages and child-agent work against the parent assignment.
+- Agent execution is not a human timesheet. Outside an [agent time policy](agent-time.md), do not charge an entire background run, overnight wait, deployment queue, or thread lifespan. Deduplicate inherited messages and child-agent work against the parent assignment.
 - Messages and commits establish work, rarely its precise duration. Label reconstructed durations and placement as estimates in the entry's **draft note**, never its work note (see [Work note and draft note](../SKILL.md#work-note-and-draft-note)). Retain useful source links, and leave uncertain client attribution unresolved.
 - Do not manufacture work for a client merely because it exists in the portfolio. Mention meaningful coverage gaps.
 
@@ -71,7 +71,8 @@ For T3 threads:
 - A desktop or web view that ends `idle` stops at the last input. Allow a few minutes of reading
   after it, never the whole gap.
 - Base each task on its threads' attended time plus composing time around the user's messages,
-  then apply the grouping minimum. Agent run time between touches is not the user's time.
+  then apply the grouping minimum or the [agent time policy](agent-time.md). Agent run time between
+  touches is not the user's attention.
 - Listening to one thread while another is on screen is parallel work: count both.
 - Messages, approvals, and listens show when the work happened. Place blocks at those times.
 - `fallbackUntil` marks the part of the window before the environment kept an attention log.

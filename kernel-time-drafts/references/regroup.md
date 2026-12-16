@@ -7,7 +7,7 @@ python3 scripts/regroup.py /private/path/before.json \
   --date 2026-10-24 --out /private/path/plan.json
 ```
 
-It groups active entries on the selected local date, retains one entry per group, plans soft removal of the redundant fragments, and computes totals and approximate placement. The retained entry's work note joins the fragments' own notes; the grouping disclosure (fragment count, minimum applied, approximate placement) and the fragments' previous draft notes go in its draft note. An operation with `needsWorkNote: true` has no work note to keep: write a client-facing one before applying. Review its intervals before applying. It does not estimate missing work.
+It groups active entries on the selected local date, retains one entry per group, plans soft removal of the redundant fragments, and computes totals and approximate placement. The retained entry's work note joins the fragments' own notes; the grouping disclosure (fragment count, minimum applied, approximate placement) and the fragments' previous draft notes go in its draft note. An operation with `needsWorkNote: true` has no work note to keep: write a client-facing one before applying. Review its intervals before applying. It does not estimate missing work. For a draft made under an [agent time policy](agent-time.md), pass the policy's `minimumMinutes` with `--minimum` (1 when it is 0) so its blocks aren't raised to 15 minutes.
 
 Apply through Kernel's live public API:
 
