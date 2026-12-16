@@ -15,6 +15,22 @@ Use the sibling [Kernel skill](../kernel/SKILL.md) for authentication, current A
 - Read the current draft, including removed entries and task links, and save a private before snapshot. The user may have edited it since creation. If asked to adjust one date, preserve all other dates exactly, including removed entries. Preserve task definitions, staged changes, task assignments, integration links (including removed history), and billing flags unless explicitly asked to change them.
 - A request to prepare or adjust a draft authorizes that draft work. It does not authorize acceptance, changes to recorded time, task completion, or changing task Duration estimates. Do not add an approval step to work already authorized.
 
+## Billing for new draft work
+
+Use the client's billing settings for new draft entries and proposed tasks unless the user
+explicitly directs an exception. Read `GET /billing/configuration` and the assigned project's
+`billableDefault` from `GET /projects`. Use the client assigned to the work, even when a
+master payer covers that client.
+
+- With no client, billing tracking off, or a `non_billable` project, use `false`. Otherwise use
+  the project's `billableDefault`, or `true` for client work without a project. If the settings
+  cannot be read, flag the uncertainty instead of guessing.
+- Set both `create.billable` and each new entry's `billable` explicitly. Apply any user exception
+  only to the work they named. An invoice review, meeting, or administrative task follows the
+  same default as other work. A prior draft's guess is not a user instruction.
+- When reusing a task whose flag differs, point out the difference for future timers. Leave the
+  live task and existing entries unchanged unless the user asks to change them.
+
 ## Review link
 
 Build the link you report from the API's actual `reviewUrl`, never from a path you assemble. When the draft covers a single local date (`startsOn` equals `endsOn`), add `view=day`, `date=<that date>` and `planner=1`, for example `https://app.krnl.work/time/drafts/<draftId>?view=day&date=2026-11-09&planner=1`. If `reviewUrl` already has a query string, append them with `&`. Report a multi-day draft's `reviewUrl` unchanged.
