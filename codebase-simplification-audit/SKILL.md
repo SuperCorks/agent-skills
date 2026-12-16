@@ -18,7 +18,7 @@ Before evaluating opportunities:
 3. Inventory its meaningful subsystems from repository structure, manifests, ownership boundaries, runtime entry points, and dependency edges. For each, note where it takes input, produces output, or keeps state: configuration and flags, dynamic wiring (registries, reflection, string dispatch, generated code), stored formats, queues and events, public APIs and CLIs.
 4. Publish a coverage contract listing every scoped subsystem. Group only components that share the same representation, owner, and runtime role.
 
-The final report must record `recommend`, `skip`, or `incomplete` for every item in this contract. A sampled review is not a comprehensive audit unless the user explicitly requested sampling. A subsystem is reviewed once its entry points, state, and consumers are traced far enough to decide each credible lead; reading every file is not required.
+The final report must record `recommend`, `skip`, or `incomplete` for every item in this contract. A sampled review is not a comprehensive audit unless the user explicitly requested sampling. A subsystem is reviewed once its entry points, state, and consumers are traced far enough to decide each credible lead; reading every file is not required, but do not skip core domain handlers, job processors, or secondary sections of large monoliths before marking a subsystem `skip`.
 
 If the user has authorized sub-agents and the contract is too broad for one context, give subsystems to read-only sub-agents with this skill's rules and record format. Keep the baseline and final worktree check, re-check the evidence for every finding you promote, and look for findings that span subsystems yourself.
 
@@ -29,8 +29,9 @@ For each subsystem, name what it must observably do and the constraints it must 
 Use local history as supporting evidence when the checkout has it; never fetch, deepen, or otherwise change the clone, and say where missing history limits a conclusion.
 
 - **Co-change:** modules usually edited in the same commits suggest one concept split across owners. Ignore formatting, generated, lockfile, and bulk commits, and confirm in the current code.
-- **Rationale:** before recommending a change, read the commits that introduced or corrected the mechanism. Complexity added for a bug, incident, or edge case is load-bearing until shown otherwise.
+- **Rationale:** before recommending a change, read the commits that introduced or corrected the mechanism. Complexity added for a bug, incident, or edge case is load-bearing until shown otherwise. A recent cleanup commit or ADR explains intent, not current completeness; never clear a file or subsystem from history alone without checking the live code.
 - **Change frequency:** which subsystems change most, used only to break ranking ties.
+- **Whole-tree invariant sweeps:** before clearing subsystems, run cheap repo-wide searches for cross-cutting invariants recorded in agent instructions or ADRs—such as declared scopes, tokens, enums, or style variables checked against producers and consumers, forbidden transaction, locking, or concurrency escapes, and auth or redaction boundaries. Sweeps catch drifted and deep-file defects that lead-driven reading misses.
 
 ## Evaluate material simplifications
 
@@ -70,6 +71,7 @@ If reading and searching the repository can answer an open question, answer it. 
 - Merge findings that stem from the same duplicated ownership, representation, or algorithm. Do not count downstream symptoms as separate opportunities.
 - Remove proposals made obsolete by a higher-level recommendation.
 - In one pass, re-check the code next to each accepted finding. A layer left only forwarding, state that becomes derivable, or a contract left without consumers goes under that finding as a follow-on with its prerequisite named.
+- Adversarially verify every promoted finding against the live source, recorded ADRs, and standing invariants before ranking—preferring a fresh read-only verification pass when sub-agents are authorized rather than coordinator self-verification alone—to catch stale citations, overlooked callers, and recommendations that contradict an accepted design decision.
 - Rank the remaining recommendations by expected reduction in system complexity, confidence, breadth of benefit, migration risk, and validation cost.
 - Keep unproven candidates out of the prioritized list. A proven but risky recommendation stays in it with the risk stated.
 
