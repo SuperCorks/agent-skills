@@ -5,7 +5,7 @@ description: Reconstruct past work into Kernel bulk time drafts with verified th
 
 # Kernel Time Drafts
 
-Produce a private Kernel review link with useful work blocks and the supporting entities staged on the right tasks. Default to a **15-minute minimum per consolidated block**, unless the user specifies otherwise. Minute-by-minute activity is evidence for grouping, not a useful final draft.
+Produce a private Kernel review link with useful work blocks and the supporting entities staged on the right tasks. Default to a **15-minute minimum per consolidated block**, unless the user or their [agent time policy](#agent-time-share) specifies otherwise. Minute-by-minute activity is evidence for grouping, not a useful final draft.
 
 Use the sibling [Kernel skill](../kernel/SKILL.md) for authentication, current API documentation, versions, and idempotency. This skill adds reconstruction and grouping decisions, without replacing the live API contract.
 
@@ -41,6 +41,13 @@ Before estimating time, follow [work reconstruction](references/reconstruction.m
 T3 and Kernel attention logs, deduplicate work and report coverage gaps. Keep evidence private.
 Agent runtime and background waits do not establish attended time.
 
+## Agent time share
+
+Some users bill a share of agent run time on top of their attention. When reconstructing a day,
+check for their private `billing.local.json` policy and, if there is one, follow
+[agent time](references/agent-time.md) to calculate each block. Its rounding replaces the 15-minute
+minimum everywhere in this skill. Without a policy, never add agent run time to a block.
+
 ## Work note and draft note
 
 Every draft entry has two text fields, and acceptance treats them differently:
@@ -52,8 +59,8 @@ Every draft entry has two text fields, and acceptance treats them differently:
   recognize, such as a pull request or a shared document, can stay.
 - **`draftNote`** stays in the draft and its history; acceptance never copies it. Put the estimate
   basis here: the original minutes and the minimum applied, the evidence window and sources
-  (agent threads, Slack, commits, with their links), what was excluded (agent run time, waiting),
-  and placement caveats.
+  (agent threads, Slack, commits, with their links), any agent time share, what was excluded
+  (other agent run time, waiting), and placement caveats.
 
 Send `draftNote` on entry creation (`entry.draftNote`, including the atomic `assignment` form) and
 on `PATCH`. Reads return it for every entry. Before reporting the review link, read the final
@@ -74,7 +81,7 @@ and the current API guide. Regrouping alone preserves existing links. Leave acce
 
 Group by **local date, task, and billable setting**. Start with one block per task per day. Split only when distinct sessions materially help review and every resulting block meets the minimum.
 
-1. Sum fragments first, then apply the minimum once. Twelve one-minute fragments become one 15-minute block, not twelve 15-minute blocks. A 34-minute total can remain 34 minutes: a minimum does not mean rounding every duration to quarter hours.
+1. Sum fragments first, then apply the minimum, or the agent time policy's rounding, once. Twelve one-minute fragments become one 15-minute block, not twelve 15-minute blocks. A 34-minute total can remain 34 minutes: a minimum does not mean rounding every duration to quarter hours.
 2. Keep tasks and clients separate. Do not redistribute minutes between unrelated tasks to make blocks fit. Bring consolidated totals below the minimum up to that minimum and disclose the added time.
 3. Place each block at its observed work, starting at the densest cluster of activity. Explain in the draft note that scattered activity is represented as an estimated block, rather than implying its interval was measured. Keep the entire interval within its local date.
 4. Preserve user notes and useful source links in both fields. Grouping disclosure goes in the draft note, kept apart from the fragments' own descriptions, which stay in the work note.
@@ -87,4 +94,4 @@ Compute counts and totals from the actual plan. Report the before/after total an
 For an existing draft, follow [regrouping](references/regroup.md) to plan, apply and verify
 the selected dates against the original snapshot. Keep the existing draft and review link.
 
-Keep private snapshots, source history, credentials, and client-specific examples outside this skill folder.
+Keep private snapshots, source history, credentials, and client-specific examples outside this skill folder. The gitignored `billing.local.json` is the one exception.
