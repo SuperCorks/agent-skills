@@ -12,6 +12,7 @@ organization it belongs to:
      document contract (`/api/document-contract.md`, summarised in the "HTML documents Kernel
      hosts" section of Kernel's standalone skill); a hand-built deck uses the contract's slide
      snippet. Prefer `html-report-builder` and `user-journey-atlas`, which do this for you.
+   - For the link preview, keep `<title>` and `<meta name="description" content="…">` early in `<head>`, before large styles, scripts or fonts. Kernel reads the first 64 KiB. The HTML Report Builder exports the opening `.lede` as the subtitle unless you provide a custom description. For hand-built HTML, use the public summary as escaped plain text. Kernel uses up to 1,000 characters and prefers `og:title` and `og:description` when present. Keep custom tags current on revisions.
    - Before building a report, deck, or atlas for a task, read `GET /api/v1/tasks/{taskId}/brand-kit`
      (the project's kit, else its organization's; `kit: null` means none), save it as JSON, and pass
      it to the builder with `--brand <file>`. Writing a kit (`PUT …/brand-kit` on an organization or

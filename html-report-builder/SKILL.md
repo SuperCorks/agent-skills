@@ -21,6 +21,7 @@ In the commands below, `$HRB` is this skill's folder (for example `~/.agents/ski
 4. **Write the report** as one `.html` file:
    - Inside a repository, prefer `docs/plans/YYYY-MM-DD-<slug>.html` for plans and `docs/reports/YYYY-MM-DD-<slug>.html` for other reports; otherwise use the workspace's `outputs/` folder.
    - Keep the template's `<head>` and `<html>` attributes. Add, reorder, merge, or omit sections and slides to match the outline; none of the starter sections is mandatory. Use meaningful ids in a new report; preserve existing ids when revising a shared one. Replace every `<!-- guide: -->` comment with content or delete the block.
+   - Write a descriptive `<title>` and a shareable opening `<p class="lede">` in the hero or cover. Build and export copy that paragraph as plain text into `<meta name="description">` for the link subtitle. For different preview wording, supply your own description in the first 64 KiB of `<head>`, before styles and fonts. See [link previews](references/publishing.md#link-previews).
    - Give each fact one main home. Remove repeated summaries, empty sections, and generic background; retain the evidence and caveats needed to assess the conclusion. Questions for the reader belong only where an unresolved choice needs their input.
    - Use only the documented classes. Write no CSS or JavaScript, except mockup styles in one `<style>` whose selectors all use `.mock-*` classes.
    - Put images in a sibling `<slug>.assets/` folder and reference them with relative paths.

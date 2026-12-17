@@ -285,9 +285,9 @@ export function textContent(doc, element) {
 }
 
 /** Text a reader sees in an element: no scripts, styles, SVG labels, or generated blocks. */
-export function visibleTextContent(doc, element) {
+export function visibleTextContent(doc, element, exclude = () => false) {
   const skipped = doc.elements
-    .filter((e) => e !== element && e.start >= element.start && e.end <= element.end && (["script", "style", "template", "svg"].includes(e.name) || attr(e, "data-hr-generated") !== null))
+    .filter((e) => e !== element && e.start >= element.start && e.end <= element.end && (["script", "style", "template", "svg"].includes(e.name) || attr(e, "data-hr-generated") !== null || exclude(e)))
     .map((e) => [e.start, e.end]);
   let text = "";
   for (const token of tokensIn(doc, element.innerStart, element.innerEnd)) {

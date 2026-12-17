@@ -200,9 +200,31 @@ function contractEdits(source, doc, { deck }) {
   return edits;
 }
 
-/** Where the brand logo goes: a deck's cover slide, else the report's hero. */
-function logoHost(doc, deck) {
+/** Shared opening for the brand logo and the public link summary. */
+function opening(doc, deck) {
   return (deck ? deckSlides(doc).find((s) => classes(s).includes("cover")) : doc.elements.find((e) => classes(e).includes("hero") && !e.foreign)) || null;
+}
+
+// Write the opening summary before embedded fonts. Only refresh tags we generated:
+// an author may want a shorter or less detailed preview than the visible introduction.
+function descriptionEdits(doc, deck) {
+  const head = doc.elements.find((e) => e.name === "head");
+  if (!head) return [];
+  const metas = head.children.filter((e) => e.name === "meta");
+  const generated = metas.find((e) => attr(e, "data-hr-generated") === "description");
+  const authored = metas.some((e) => e !== generated && (
+    attr(e, "name")?.toLowerCase() === "description" || attr(e, "property")?.toLowerCase() === "og:description"
+  ));
+  const lede = opening(doc, deck)?.children.find((e) => e.name === "p" && classes(e).includes("lede"));
+  const hidden = (e) => attr(e, "hidden") !== null || attr(e, "aria-hidden") === "true" ||
+    /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(attr(e, "style") || "");
+  const summary = !authored && lede && ![lede, ...ancestors(lede)].some(hidden) &&
+    normalizeText(visibleTextContent(doc, lede, hidden));
+  if (!summary) return generated ? [removeLine(doc.source, generated)] : [];
+  const tag = `<meta name="description" content="${escapeHtml(summary)}" data-hr-generated="description">`;
+  if (generated) return [{ start: generated.start, end: generated.end, text: tag }];
+  const anchor = head.children.find((e) => ["title", "style", "script"].includes(e.name));
+  return anchor ? [insertLineBefore(doc.source, anchor.start, tag)] : [];
 }
 
 /**
@@ -226,7 +248,7 @@ function brandEdits(source, doc, brand, { deck, notes }) {
     else if (source.slice(style.start, style.end) !== styleLine) edits.push({ start: style.start, end: style.end, text: styleLine });
   });
   const logoLine = brandLogoTag(brand);
-  const host = logoLine ? logoHost(doc, deck) : null;
+  const host = logoLine ? opening(doc, deck) : null;
   if (logoLine && !host) notes.push(`the brand logo goes in the ${deck ? "cover slide (<section class=\"slide cover\">)" : "hero (<header class=\"hero\">)"}, which this ${deck ? "deck" : "report"} does not have`);
   const kept = host ? logos.find((logo) => logo.parent === host) : null;
   for (const logo of logos) {
@@ -254,7 +276,7 @@ export function buildSource(original, { file, inlineImages = true, brand } = {})
   // The rest of the build reads the marked source, so new ids reach the TOC in the same build.
   const source = marks.length ? splice(original, marks) : original;
   const doc = marks.length ? parse(source) : authored;
-  const edits = [];
+  const edits = descriptionEdits(doc, deck);
   const notes = [];
   const find = (predicate) => doc.elements.find(predicate);
   const head = find((e) => e.name === "head");
@@ -356,7 +378,8 @@ export function exportFile(file, outDir) {
   const assetsName = `${slug}.assets`;
   const assetsDir = path.join(outDir, assetsName);
   const baseDir = path.dirname(path.resolve(file));
-  const edits = [];
+  const root = doc.elements.find((e) => e.name === "html");
+  const edits = descriptionEdits(doc, root && attr(root, "data-template") === "slides");
   const written = new Map();
   const assets = [];
   const store = (bytes, preferredName) => {
