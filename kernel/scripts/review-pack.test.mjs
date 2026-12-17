@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attachmentName, findTool, fitsKind as scriptFitsKind, hasGithubImageLink, prepareFile, retryDelay, signatureMatches } from "./review-pack.mjs";
+import { attachmentName, distinctNames, findTool, fitsKind as scriptFitsKind, hasGithubImageLink, prepareFile, retryDelay, signatureMatches } from "./review-pack.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./review-pack.mjs", import.meta.url));
 const KEY = "kernel-test-key-that-must-never-print";
@@ -301,6 +301,28 @@ test("changed content under an attachment's name becomes its new version", async
   assert.equal(kernel.count("POST", /\/versions\/uploads$/), 1);
   const report = kernel.attachments.find((a) => a.fileName === "report.html");
   assert.deepEqual(kernel.packs[1].reviewPack.items[0].files[1], { id: report.id, version: 2, kind: "document" });
+  const record = JSON.parse(readFileSync(path.join(dir, "pack.uploads.json"), "utf8"));
+  assert.equal(record.task, TASK.id);
+  assert.equal(record.attachments["report.html"], report.id);
+});
+
+test("never versions a same-named file this pack didn't upload", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  const { file, env } = writeFixtures(dir);
+  const theirs = { id: randomUUID(), taskId: TASK.id, fileName: "report.html", mediaType: "text/html", sha256: "f".repeat(64), versionNumber: 1, activePublicLinkCount: 0 };
+  kernel.attachments.push(theirs);
+  const first = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(first.code, 0, first.stderr);
+  assert.match(first.stdout, /uploaded 5 new files, reused 0/);
+  writeFileSync(path.join(dir, "report.html"), "<!doctype html><title>Audit</title><p>Fixed</p>\n");
+  const second = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(second.stdout, /1 new version \(report\.html is now version 2\)/);
+  assert.equal(theirs.versionNumber, 1);
+  const ours = kernel.attachments.filter((a) => a.fileName === "report.html" && a.id !== theirs.id);
+  assert.equal(ours.length, 1);
+  assert.equal(ours[0].versionNumber, 2);
 });
 
 test("a file named like an attachment the pack still shows becomes a new attachment", async (t) => {
@@ -474,26 +496,16 @@ test("refuses a file whose bytes don't match its type, a missing file and a mixe
   };
   writeFileSync(path.join(dir, "report.html"), "<!doctype html><p>x</p>");
   symlinkSync(path.join(dir, "real.png"), path.join(dir, "link.png"));
-  mkdirSync(path.join(dir, "a"));
-  mkdirSync(path.join(dir, "a-b"));
-  writeFileSync(path.join(dir, "a", "b-c.png"), Buffer.concat([PNG, Buffer.from("one")]));
-  writeFileSync(path.join(dir, "a-b", "c.png"), Buffer.concat([PNG, Buffer.from("two")]));
-  const long = "d".repeat(200);
-  mkdirSync(path.join(dir, long));
-  writeFileSync(path.join(dir, long, "e".repeat(60) + "1.png"), Buffer.concat([PNG, Buffer.from("long one")]));
-  writeFileSync(path.join(dir, long, "e".repeat(60) + "2.png"), Buffer.concat([PNG, Buffer.from("long two")]));
   const cases = [
     [[{ title: "A", look: "B", file: "fake.png" }], /fake\.png: the contents aren't a PNG/],
     [[{ title: "A", look: "B", file: { path: "real.png", milliseconds: -1 } }], /items\[0\]\.file: milliseconds must be a whole number from 0/],
     [[{ title: "A", look: "B", files: [{ path: "real.png", revision: "abc1234" }] }], /revision must be a full 40-character commit hash/],
     [[{ title: "A", look: "B", files: [{ path: "real.png", caption: "   " }] }], /caption must be text of 1 to 300 characters/],
-    [[{ title: "A", look: "B", files: [`${long}/${"e".repeat(60)}1.png`, `${long}/${"e".repeat(60)}2.png`] }], /would both upload as d{200}-e{50}\.png/],
     [[{ title: "A", look: "B", file: { path: "real.png", caption: "Base" } }], /items\[0\]\.file: an item's file takes milliseconds at most, not caption; .*views or files/],
     [[{ title: "A", look: "B", file: "report.html" }], /items\[0\]\.file: an item's file takes screenshot or video, not an HTML file \(document\)/],
     [[{ title: "A", look: "B", files: [{ id: "4c1d", kind: "screenshot" }] }], /files\[0\]: an attachment ref needs its id, its version/],
     [[{ title: "A", look: "B", files: [{ path: "real.png", label: "x" }] }], /files\[0\]: label can't go here/],
     [[{ title: "A", look: "B", file: "link.png" }], /link\.png: is a symbolic link/],
-    [[{ title: "A", look: "B", files: ["a/b-c.png", "a-b/c.png"] }], /a\/b-c\.png and a-b\/c\.png would both upload as a-b-c\.png/],
     [[{ title: "A", look: "B", file: "gone.png" }], /gone\.png: no such file/],
     [[{ title: "A", look: "B", views: [{ label: "Phone · 390", before: "real.png", after: "flow.svg" }] }], /views\[0\]: give both sides the same kind \(screenshot and diagram\)/],
     [[{ title: "A", look: "B", views: [{ label: "Doc", after: { path: "real.png", kind: "document" } }] }], /a PNG, which can't show as a document/],
@@ -529,6 +541,35 @@ test("asks for JSON when given a YAML pack", async (t) => {
   const result = await run(["submit", TASK.key, file, "--dry-run"]);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /the pack must be JSON\. Write it as JSON with the same fields instead/);
+});
+
+test("files that share a name take their folders until the names differ", async (t) => {
+  const named = distinctNames([
+    { name: "settings.png", origin: "/w/base/shots/settings.png" },
+    { name: "settings.png", origin: "/w/feature/shots/settings.png" },
+    { name: "other.png", origin: "/w/feature/shots/other.png" },
+  ]);
+  assert.deepEqual(named.map((f) => f.name), ["base-shots-settings.png", "feature-shots-settings.png", "other.png"]);
+  const long = "d".repeat(300);
+  const cut = distinctNames([
+    { name: attachmentName(long + "1.png"), origin: `/w/x/${long}1.png` },
+    { name: attachmentName(long + "2.png"), origin: `/w/x/${long}2.png` },
+  ]);
+  assert.ok(cut.every((f) => f.shared && f.name.length <= 255));
+
+  const root = workdir(t);
+  for (const tree of ["base", "feature"]) {
+    mkdirSync(path.join(root, tree, "shots"), { recursive: true });
+    writeFileSync(path.join(root, tree, "shots", "settings.png"), Buffer.concat([PNG, Buffer.from(tree)]));
+  }
+  mkdirSync(path.join(root, "pack"));
+  const file = path.join(root, "pack", "pack.json");
+  writeFileSync(file, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items: [{ title: "A", look: "B", views: [{ label: "Desktop", before: "../base/shots/settings.png", after: "../feature/shots/settings.png" }] }], questions: [] }));
+  const kernel = await fakeKernel(t);
+  const result = await run(["submit", TASK.key, file], submitEnv(kernel));
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(kernel.attachments.map((a) => a.fileName).sort(), ["base-shots-settings.png", "feature-shots-settings.png"]);
+  assert.ok(existsSync(path.join(root, "pack", "pack.uploads.json")));
 });
 
 test("names files the way Kernel stores them", () => {

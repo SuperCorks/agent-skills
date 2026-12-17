@@ -17,8 +17,10 @@ import {
   readFileSync,
   readSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -348,7 +350,7 @@ export async function prepareFile(file, options = {}) {
     tooLarge(stat.size, video ? "install ffmpeg so it can be re-encoded, or trim it" : "compress or trim it");
   await checkContent(file, mediaType, display, tools);
   const base = name ?? path.basename(file);
-  const upload = { display, name: attachmentName(reencode ? base.replace(/\.[^.]+$/, "") + ".mp4" : base) };
+  const upload = { display, origin: file, name: attachmentName(reencode ? base.replace(/\.[^.]+$/, "") + ".mp4" : base) };
   if (reencode && dryRun)
     return { ...upload, path: file, mediaType: "video/mp4", size: stat.size, sha256: null, plan: `re-encoded from ${mib(stat.size)} to H.264 at most 1280 px wide at submit` };
   let source = file;
@@ -529,15 +531,67 @@ async function prepareAll(refs, baseDir, options) {
     const key = ref.file.sha256 ? `${ref.file.sha256} ${ref.file.mediaType}` : ref.file.path;
     ref.file = distinct.get(key);
   }
-  // A file's name picks the attachment it may become a new version of, so two files can't share one.
-  const byName = new Map();
-  for (const file of distinct.values()) {
-    const other = byName.get(file.name);
-    if (other)
-      throw new Refusal(`${other.display} and ${file.display} would both upload as ${file.name}; rename one of them.`);
-    byName.set(file.name, file);
+  const files = [...distinct.values()];
+  distinctNames(files);
+  return files;
+}
+
+/**
+ * Give files that would upload under one name their parent folders until the names differ, so a
+ * before in one worktree and an after in another stay apart (base-shots-a.png, feature-shots-a.png).
+ * A name that still clashes (Kernel cuts names at 255 characters) is marked shared: such a file
+ * always uploads as a new attachment.
+ */
+export function distinctNames(files) {
+  const clashing = () => {
+    const counts = new Map();
+    for (const file of files) counts.set(file.name, (counts.get(file.name) ?? 0) + 1);
+    return files.filter((file) => counts.get(file.name) > 1);
+  };
+  for (let depth = 1, group = clashing(); group.length; depth++, group = clashing()) {
+    const folders = group.map((file) => path.dirname(file.origin).split(path.sep).filter(Boolean));
+    if (folders.every((parts) => depth > parts.length)) {
+      for (const file of group) file.shared = true;
+      return files;
+    }
+    group.forEach((file, i) => {
+      file.name = attachmentName([...folders[i].slice(-depth), file.leaf ?? (file.leaf = file.name)].join("-"));
+    });
   }
-  return [...distinct.values()];
+  return files;
+}
+
+/**
+ * What this pack uploaded, kept beside it as <pack>.uploads.json: each upload name and the
+ * attachment it went to. Only an attachment listed here can get a new version, so a rerun never
+ * changes a file someone else attached under the same name.
+ */
+function uploadRecord(packPath, taskId) {
+  const file = packPath.replace(/\.json$/i, "") + ".uploads.json";
+  let saved = {};
+  try {
+    const read = JSON.parse(readFileSync(file, "utf8"));
+    if (read?.task === taskId && isObject(read.attachments)) saved = read.attachments;
+  } catch {
+    // none yet, or unreadable: start a new one
+  }
+  return {
+    file,
+    attachmentFor: (name) => (typeof saved[name] === "string" ? saved[name] : null),
+    remember(name, id) {
+      saved[name] = id;
+    },
+    save() {
+      const temp = `${file}.${process.pid}.tmp`;
+      try {
+        writeFileSync(temp, JSON.stringify({ task: taskId, attachments: saved }, null, 2) + "\n");
+        renameSync(temp, file);
+      } catch (error) {
+        rmSync(temp, { force: true });
+        console.error(`Couldn't save ${file} (${error.code ?? error.message}); a rerun uploads changed files as new attachments.`);
+      }
+    },
+  };
 }
 
 /** Put each capture's attachment version (or a placeholder) where the pack named its file. */
@@ -783,20 +837,27 @@ async function submit(target, packFile, { dryRun, env }) {
           reused++;
         }
       }
-      // Changed content under the name of one attachment nothing else here uses becomes its new
+      // Changed content under a name this pack uploaded before becomes that attachment's new
       // version, so a rerun after a fix doesn't leave the old capture beside the new one. Never a
-      // publicly linked file: its unpinned links would serve the new version to anyone.
-      for (const file of fresh) {
-        const named = existing.filter((a) => a.fileName === file.name);
-        const previous =
-          named.length === 1 && named[0].activePublicLinkCount === 0 && !claimed.has(named[0].id) && fits(file, named[0])
-            ? named[0]
-            : null;
-        refsByFile.set(file, await upload(api, task.id, file, previous?.id));
-        if (previous) {
-          claimed.add(previous.id);
-          versions.push(`${file.name} is now version ${refsByFile.get(file).version}`);
-        } else uploaded++;
+      // publicly linked file (its unpinned links would serve the new version to anyone), nor one
+      // another capture here shows.
+      const record = uploadRecord(packPath, task.id);
+      try {
+        for (const file of fresh) {
+          const earlier = file.shared ? null : existing.find((a) => a.id === record.attachmentFor(file.name));
+          const previous =
+            earlier && earlier.fileName === file.name && earlier.activePublicLinkCount === 0 && !claimed.has(earlier.id) && fits(file, earlier)
+              ? earlier
+              : null;
+          refsByFile.set(file, await upload(api, task.id, file, previous?.id));
+          if (!file.shared) record.remember(file.name, refsByFile.get(file).id);
+          if (previous) {
+            claimed.add(previous.id);
+            versions.push(`${file.name} is now version ${refsByFile.get(file).version}`);
+          } else uploaded++;
+        }
+      } finally {
+        if (fresh.length) record.save();
       }
     }
     replaceRefs(refs, (file) => refsByFile.get(file));

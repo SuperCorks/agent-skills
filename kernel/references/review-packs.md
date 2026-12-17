@@ -29,7 +29,7 @@ Each item, most important first, is one thing to look at. Write its `look` (what
 
 ### Submit
 
-Write the pack as JSON with a local path wherever a capture goes, and submit it with `scripts/review-pack.mjs`. It checks every file before uploading anything, reuses files already on the task, makes changed content under an attachment's name that attachment's new version (never a file with a public link), uploads the rest once and sends the pack's `version` as it read it before uploading. When someone changes the pack while it runs, it stops: read the pack in Kernel and run it again. Run it through `zsh -lic` when `KERNEL_AGENT_API_KEY` isn't in the process.
+Write the pack as JSON with a local path wherever a capture goes, and submit it with `scripts/review-pack.mjs`. It checks every file before uploading anything and reuses files already on the task. A changed file that this pack uploaded before becomes a new version of that attachment, unless the attachment has a public link. The script remembers its uploads in `<pack>.uploads.json` beside the pack, so leave that file there. It sends the pack's `version` as read before uploading, and stops when someone changes the pack meanwhile: read the pack in Kernel and run it again. Run it through `zsh -lic` when `KERNEL_AGENT_API_KEY` isn't in the process.
 
 ```bash
 node <kernel skill>/scripts/review-pack.mjs submit KRN-163 review-pack.json --dry-run
