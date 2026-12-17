@@ -132,3 +132,6 @@ npx remotion render src/index.ts Video out/video.mp4 --crf=18 --concurrency=6
 - **Delivery:** keep the MP4 out of Git, and put it where the user's instructions say documents for
   others belong. Keep the script, the video project, the clips in use and the screenshots, so the
   video can be edited and re-rendered later.
+- **Kernel review packs:** a video made for a Kernel task's change goes in its review pack as the
+  `explainer`, submitted with the `kernel` skill's `scripts/review-pack.mjs`, which re-encodes an
+  MP4 over 25 MiB to 1280 px H.264 before uploading.

@@ -74,7 +74,7 @@ read only the relevant sections below. For task writes, also read
 - [Capabilities and permissions](references/operations.md) for tasks, people, billing, scheduling, calendars, Inbox, Linear and task merges.
 - [Publishing and portfolio pages](references/publishing.md) for files, public links, feedback, project and organization pages, and LLM.txt.
 - [Thread association and work summaries](references/associations.md) for target selection, handoffs and work notes.
-- [Review packs](references/review-packs.md) for what to submit when you finish a task's work.
+- [Review packs](references/review-packs.md) for what to submit when you finish a task's work, and `scripts/review-pack.mjs` to upload its captures and submit it.
 - [Task lifecycle](references/lifecycle.md) for completion, Blocked, In review and catch-up exceptions.
 - [Attachments, metadata and follow-ups](references/task-details.md) for task files and links, title, description, tags and follow-up tasks.
 - [GitHub pull requests](references/pull-requests.md) for linking a PR and moving the task to In review.
