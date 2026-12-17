@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findTool, fitsKind as scriptFitsKind, hasGithubImageLink, prepareFile, retryDelay, signatureMatches } from "./review-pack.mjs";
+import { attachmentName, findTool, fitsKind as scriptFitsKind, hasGithubImageLink, prepareFile, retryDelay, signatureMatches } from "./review-pack.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./review-pack.mjs", import.meta.url));
 const KEY = "kernel-test-key-that-must-never-print";
@@ -51,6 +51,8 @@ async function fakeKernel(t) {
     putKeys: [],
     bumpBeforePut: 0,
     refuse: null,
+    afterList: null,
+    bumpOnComplete: 0,
     organization: { id: "0b5c1d2e-2222-4222-8222-222222222222", name: "SuperCorks" },
   };
   const server = createServer(async (req, res) => {
@@ -89,7 +91,11 @@ async function fakeKernel(t) {
     if (!route.startsWith(`/tasks/${TASK.id}/`)) return fail(404, "not_found", "Not found");
     const rest = route.slice(`/tasks/${TASK.id}`.length);
 
-    if (req.method === "GET" && rest === "/attachments") return send(200, { data: state.attachments });
+    if (req.method === "GET" && rest === "/attachments") {
+      const data = structuredClone(state.attachments);
+      state.afterList?.();
+      return send(200, { data });
+    }
     const version = rest.match(/^\/attachments\/([^/]+)\/versions\/uploads$/);
     if (req.method === "POST" && (rest === "/attachments/uploads" || version)) {
       const attachmentId = version?.[1];
@@ -113,6 +119,10 @@ async function fakeKernel(t) {
       const bytes = state.blobs.get(match[1]);
       if (!upload || !bytes || bytes.length !== upload.sizeBytes) return fail(409, "upload_incomplete", "Upload the bytes first");
       const digest = createHash("sha256").update(bytes).digest("hex");
+      if (state.bumpOnComplete > 0) {
+        state.bumpOnComplete--;
+        state.version++;
+      }
       if (upload.attachmentId) {
         const attachment = state.attachments.find((a) => a.id === upload.attachmentId);
         Object.assign(attachment, { fileName: upload.fileName, mediaType: upload.mediaType, sizeBytes: bytes.length, sha256: digest, versionNumber: attachment.versionNumber + 1 });
@@ -128,6 +138,7 @@ async function fakeKernel(t) {
         sha256: digest,
         createdAt: new Date().toISOString(),
         versionNumber: 1,
+        activePublicLinkCount: 0,
       };
       state.attachments.push(attachment);
       return send(201, { data: attachment });
@@ -322,6 +333,84 @@ test("stops on a version conflict instead of replacing the other change", async 
   assert.equal(kernel.packs.length, 0);
 });
 
+test("stops when the pack changes while files upload", async (t) => {
+  const kernel = await fakeKernel(t);
+  const { file, env } = writeFixtures(workdir(t));
+  kernel.bumpOnComplete = 1;
+  const result = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /The review pack changed while this ran/);
+  assert.equal(kernel.count("GET", /\/review-pack$/), 1);
+  assert.equal(kernel.packs.length, 0);
+});
+
+test("keeps a publicly linked file as it is and uploads the change beside it", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  const { file, env } = writeFixtures(dir);
+  assert.equal((await run(["submit", TASK.key, file], submitEnv(kernel, env))).code, 0);
+  const shared = kernel.attachments.find((a) => a.fileName === "report.html");
+  shared.activePublicLinkCount = 1;
+  writeFileSync(path.join(dir, "report.html"), "<!doctype html><title>Audit</title><p>Changed</p>\n");
+  const second = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(second.stdout, /uploaded 1 new file, reused 4 already on the task/);
+  assert.equal(kernel.count("POST", /\/versions\/uploads$/), 0);
+  assert.equal(shared.versionNumber, 1);
+});
+
+test("a capture reused by its bytes keeps its version when another file has its name", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  const one = Buffer.concat([PNG, Buffer.from("one")]);
+  writeFileSync(path.join(dir, "a.png"), one);
+  const file = path.join(dir, "pack.json");
+  const write = (files) => writeFileSync(file, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items: [{ title: "A", look: "B", files }], questions: [] }));
+  write(["a.png"]);
+  assert.equal((await run(["submit", TASK.key, file], submitEnv(kernel))).code, 0);
+  const [first] = kernel.attachments;
+  writeFileSync(path.join(dir, "b.png"), one);
+  writeFileSync(path.join(dir, "a.png"), Buffer.concat([PNG, Buffer.from("two")]));
+  write(["b.png", "a.png"]);
+  const second = await run(["submit", TASK.key, file], submitEnv(kernel));
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(second.stdout, /uploaded 1 new file, reused 1 already on the task/);
+  assert.equal(first.versionNumber, 1);
+  assert.deepEqual(kernel.packs[1].reviewPack.items[0].files[0], { id: first.id, version: 1, kind: "screenshot" });
+});
+
+test("refuses a file changed after it was checked", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  const { file, env } = writeFixtures(dir);
+  kernel.afterList = () => writeFileSync(path.join(dir, "flow.svg"), "<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>");
+  const result = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /flow\.svg changed since it was checked; run the command again/);
+  assert.equal(kernel.packs.length, 0);
+});
+
+test("refuses an attachment the pack names at an old version or from elsewhere, before uploading", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  writeFileSync(path.join(dir, "a.png"), Buffer.concat([PNG, Buffer.from("a")]));
+  const id = randomUUID();
+  kernel.attachments.push({ id, taskId: TASK.id, fileName: "old.png", mediaType: "image/png", sha256: "0".repeat(64), versionNumber: 2, activePublicLinkCount: 0 });
+  const file = path.join(dir, "pack.json");
+  const cases = [
+    [{ id, version: 1, kind: "screenshot" }, /old\.png is at version 2 now, not 1; nothing was uploaded/],
+    [{ id: randomUUID(), version: 1, kind: "screenshot" }, /isn't on KRN-163; nothing was uploaded/],
+    [{ id, version: 2, kind: "video" }, /old\.png \(image\/png\) can't show as a video/],
+  ];
+  for (const [ref, message] of cases) {
+    writeFileSync(file, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items: [{ title: "A", look: "B", files: ["a.png", ref] }], questions: [] }));
+    const result = await run(["submit", TASK.key, file], submitEnv(kernel));
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, message);
+  }
+  assert.equal(kernel.count("POST", /\/uploads$/), 0);
+});
+
 test("refuses a task outside an organization before uploading", async (t) => {
   const kernel = await fakeKernel(t);
   const { file, env } = writeFixtures(workdir(t));
@@ -389,8 +478,16 @@ test("refuses a file whose bytes don't match its type, a missing file and a mixe
   mkdirSync(path.join(dir, "a-b"));
   writeFileSync(path.join(dir, "a", "b-c.png"), Buffer.concat([PNG, Buffer.from("one")]));
   writeFileSync(path.join(dir, "a-b", "c.png"), Buffer.concat([PNG, Buffer.from("two")]));
+  const long = "d".repeat(200);
+  mkdirSync(path.join(dir, long));
+  writeFileSync(path.join(dir, long, "e".repeat(60) + "1.png"), Buffer.concat([PNG, Buffer.from("long one")]));
+  writeFileSync(path.join(dir, long, "e".repeat(60) + "2.png"), Buffer.concat([PNG, Buffer.from("long two")]));
   const cases = [
     [[{ title: "A", look: "B", file: "fake.png" }], /fake\.png: the contents aren't a PNG/],
+    [[{ title: "A", look: "B", file: { path: "real.png", milliseconds: -1 } }], /items\[0\]\.file: milliseconds must be a whole number from 0/],
+    [[{ title: "A", look: "B", files: [{ path: "real.png", revision: "abc1234" }] }], /revision must be a full 40-character commit hash/],
+    [[{ title: "A", look: "B", files: [{ path: "real.png", caption: "   " }] }], /caption must be text of 1 to 300 characters/],
+    [[{ title: "A", look: "B", files: [`${long}/${"e".repeat(60)}1.png`, `${long}/${"e".repeat(60)}2.png`] }], /would both upload as d{200}-e{50}\.png/],
     [[{ title: "A", look: "B", file: { path: "real.png", caption: "Base" } }], /items\[0\]\.file: an item's file takes milliseconds at most, not caption; .*views or files/],
     [[{ title: "A", look: "B", file: "report.html" }], /items\[0\]\.file: an item's file takes screenshot or video, not an HTML file \(document\)/],
     [[{ title: "A", look: "B", files: [{ id: "4c1d", kind: "screenshot" }] }], /files\[0\]: an attachment ref needs its id, its version/],
@@ -407,10 +504,12 @@ test("refuses a file whose bytes don't match its type, a missing file and a mixe
     assert.match(result.stderr, message);
   }
   const bare = path.join(dir, "bare.json");
-  writeFileSync(bare, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items: [{ title: "A", look: "B" }], questions: [], diagrams: [{ title: "Flow", after: "flow.svg" }] }));
-  const result = await run(["submit", TASK.key, bare], submitEnv(kernel));
-  assert.equal(result.code, 1);
-  assert.match(result.stderr, /diagrams\[0\]\.after: give \{file: "flow\.svg"\} for an image/);
+  for (const side of ["flow.svg", { file: "flow.svg", mermaid: "flowchart LR\n a --> b" }, { mermaid: " " }]) {
+    writeFileSync(bare, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items: [{ title: "A", look: "B" }], questions: [], diagrams: [{ title: "Flow", after: side }] }));
+    const result = await run(["submit", TASK.key, bare], submitEnv(kernel));
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /diagrams\[0\]\.after(\.mermaid)?: give /);
+  }
   assert.equal(kernel.requests.length, 0);
 });
 
@@ -430,6 +529,16 @@ test("asks for JSON when given a YAML pack", async (t) => {
   const result = await run(["submit", TASK.key, file, "--dry-run"]);
   assert.equal(result.code, 1);
   assert.match(result.stderr, /the pack must be JSON\. Write it as JSON with the same fields instead/);
+});
+
+test("names files the way Kernel stores them", () => {
+  assert.equal(attachmentName("e\u0301t\u00e9.png"), "\u00e9t\u00e9.png");
+  assert.equal(attachmentName("  a\u202eb\u0007.png "), "ab.png");
+  assert.equal(attachmentName("dir\\shot.png"), "shot.png");
+  assert.equal(attachmentName(".."), "attachment");
+  const long = attachmentName("x".repeat(300) + ".png");
+  assert.equal(long.length, 255);
+  assert.ok(long.endsWith("x.png"));
 });
 
 test("finds GitHub image links the way Kernel does", () => {

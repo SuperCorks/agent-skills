@@ -130,6 +130,29 @@ export function isEntrypoint(moduleUrl) {
   }
 }
 
+const UNSAFE_NAME_CHARACTERS = /[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const UNPAIRED_SURROGATES = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+const MAX_NAME_LENGTH = 255;
+
+/**
+ * The name Kernel stores a file under (normalizeTaskAttachmentFileName in Kernel's
+ * apps/web/src/lib/task-attachment.ts): NFC, the last path segment, no control or direction
+ * characters, trimmed, at most 255 UTF-16 units with a short extension kept.
+ */
+export function attachmentName(value) {
+  const leaf = value.replace(UNPAIRED_SURROGATES, "\ufffd").normalize("NFC").replaceAll("\\", "/").split("/").at(-1) ?? "";
+  const cleaned = leaf.replace(UNSAFE_NAME_CHARACTERS, "").trim();
+  const safe = !cleaned || cleaned === "." || cleaned === ".." ? "attachment" : cleaned;
+  if (safe.length <= MAX_NAME_LENGTH) return safe;
+  const dot = safe.lastIndexOf(".");
+  const candidate = dot > 0 ? safe.slice(dot) : "";
+  const extension = candidate.length <= 21 ? candidate : "";
+  let length = MAX_NAME_LENGTH - extension.length;
+  const last = safe.charCodeAt(length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) length--;
+  return safe.slice(0, length) + extension;
+}
+
 /** The executable on PATH, or null. */
 export function findTool(name, env = process.env) {
   for (const dir of (env.PATH ?? "").split(path.delimiter)) {
@@ -324,8 +347,8 @@ export async function prepareFile(file, options = {}) {
   if (!reencode)
     tooLarge(stat.size, video ? "install ffmpeg so it can be re-encoded, or trim it" : "compress or trim it");
   await checkContent(file, mediaType, display, tools);
-  const upload = { display, name: name ?? path.basename(file) };
-  if (reencode) upload.name = upload.name.replace(/\.[^.]+$/, "") + ".mp4";
+  const base = name ?? path.basename(file);
+  const upload = { display, name: attachmentName(reencode ? base.replace(/\.[^.]+$/, "") + ".mp4" : base) };
   if (reencode && dryRun)
     return { ...upload, path: file, mediaType: "video/mp4", size: stat.size, sha256: null, plan: `re-encoded from ${mib(stat.size)} to H.264 at most 1280 px wide at submit` };
   let source = file;
@@ -375,6 +398,18 @@ function githubImageLinks(value, where = "") {
 }
 
 /** Every place a capture goes, in Kernel's reading order, so each can be replaced in place. */
+const REVISION = /^[a-f0-9]{40}$/;
+
+/** The fields beside a capture, checked as Kernel's schema will check them. */
+function checkExtras(value, where) {
+  if ("milliseconds" in value && !(Number.isInteger(value.milliseconds) && value.milliseconds >= 0))
+    throw new Refusal(`${where}: milliseconds must be a whole number from 0.`);
+  if ("revision" in value && !(typeof value.revision === "string" && REVISION.test(value.revision)))
+    throw new Refusal(`${where}: revision must be a full 40-character commit hash in lowercase.`);
+  if ("caption" in value && !(typeof value.caption === "string" && value.caption.trim() && value.caption.trim().length <= 300))
+    throw new Refusal(`${where}: caption must be text of 1 to 300 characters.`);
+}
+
 function mediaRefs(pack) {
   const refs = [];
   const list = (value) => (Array.isArray(value) ? value : []);
@@ -397,9 +432,15 @@ function mediaRefs(pack) {
   list(pack.diagrams).forEach((diagram, i) => {
     for (const side of ["before", "after"]) {
       const where = `reviewPack.diagrams[${i}].${side}`;
-      if (typeof diagram?.[side] === "string")
-        throw new Refusal(`${where}: give {file: "${diagram[side]}"} for an image, or {mermaid: "…"} for Kernel to draw.`);
-      add(diagram?.[side], "file", "diagram", `${where}.file`);
+      const value = diagram?.[side];
+      if (value === undefined) continue;
+      // A side is exactly one of {file} or {mermaid}.
+      const keys = isObject(value) ? Object.keys(value) : [];
+      if (typeof value === "string" || keys.length !== 1 || !["file", "mermaid"].includes(keys[0]))
+        throw new Refusal(`${where}: give {file: …} for an image, or {mermaid: "…"} for Kernel to draw, not both or a bare path.`);
+      if (keys[0] === "mermaid" && !(typeof value.mermaid === "string" && value.mermaid.trim() && value.mermaid.trim().length <= 8000))
+        throw new Refusal(`${where}.mermaid: give the diagram's source, 1 to 8000 characters.`);
+      add(value, "file", "diagram", `${where}.file`);
     }
   });
   for (const ref of refs) {
@@ -417,9 +458,11 @@ function mediaRefs(pack) {
     if (typeof value === "string") ref.local = { path: value };
     else if (isObject(value) && "path" in value) {
       onlyKeys(["path", "kind"]);
+      checkExtras(value, where);
       ref.local = value;
     } else if (isObject(value) && "id" in value) {
       onlyKeys(["id", "version", "kind"]);
+      checkExtras(value, where);
       // An attachment already on the task is sent as is, so it must already be a whole ref.
       if (typeof value.id !== "string" || !Number.isInteger(value.version) || value.version < 1 || typeof value.kind !== "string")
         throw new Refusal(`${where}: an attachment ref needs its id, its version (a whole number from 1) and its kind.`);
@@ -650,13 +693,12 @@ async function upload(api, taskId, file, attachmentId) {
 }
 
 /**
- * Submit with the pack's current version. A conflict means someone changed the pack while this
- * ran, so it stops rather than replace their change unseen.
+ * Submit with the version read before anything was uploaded. A conflict means someone changed the
+ * pack while this ran, so it stops rather than replace their change unseen.
  */
-async function submitPack(api, taskId, body) {
-  const state = (await api.get(`/tasks/${taskId}/review-pack`, "reading the review pack")).data;
+async function submitPack(api, taskId, body, version) {
   try {
-    return (await api.put(`/tasks/${taskId}/review-pack`, { version: state.version, ...body }, "the review pack")).data;
+    return (await api.put(`/tasks/${taskId}/review-pack`, { version, ...body }, "the review pack")).data;
   } catch (error) {
     if (error instanceof KernelError && error.code === "version_conflict")
       throw new Refusal(
@@ -707,12 +749,24 @@ async function submit(target, packFile, { dryRun, env }) {
     const task = read.task ?? read;
     if (!(read.organization?.id ?? task.organizationId))
       throw new Refusal(`Add ${task.key ?? target} to an organization before submitting its review pack; nothing was uploaded.`);
+    // The pack's version is read before any upload, so a change made meanwhile is a conflict.
+    const { version } = (await api.get(`/tasks/${task.id}/review-pack`, "reading the review pack")).data;
     const refsByFile = new Map();
     const versions = [];
     let uploaded = 0;
     let reused = 0;
+    const existing = refs.length ? ((await api.get(`/tasks/${task.id}/attachments`, "listing the task's attachments")).data ?? []) : [];
+    // An attachment the pack names must be on this task, at its current version, of a fitting type.
+    for (const ref of refs.filter((r) => !r.local)) {
+      const { id, version: at, kind } = ref.value;
+      const attachment = existing.find((a) => a.id === id);
+      if (!attachment) throw new Refusal(`${ref.where}: attachment ${id} isn't on ${task.key ?? target}; nothing was uploaded.`);
+      if (attachment.versionNumber !== at)
+        throw new Refusal(`${ref.where}: ${attachment.fileName} is at version ${attachment.versionNumber} now, not ${at}; nothing was uploaded.`);
+      if (!fitsKind(kind, attachment.mediaType, attachment.fileName))
+        throw new Refusal(`${ref.where}: ${attachment.fileName} (${attachment.mediaType}) can't show as a ${kind}; nothing was uploaded.`);
+    }
     if (files.length) {
-      const existing = (await api.get(`/tasks/${task.id}/attachments`, "listing the task's attachments")).data ?? [];
       const kindsOf = (file) => refs.filter((r) => r.file === file).map((r) => r.kind);
       const fits = (file, attachment) => kindsOf(file).every((k) => fitsKind(k, attachment.mediaType, attachment.fileName));
       // Attachments the pack already shows at a version, or this run reuses, keep that version current.
@@ -730,10 +784,14 @@ async function submit(target, packFile, { dryRun, env }) {
         }
       }
       // Changed content under the name of one attachment nothing else here uses becomes its new
-      // version, so a rerun after a fix doesn't leave the old capture beside the new one.
+      // version, so a rerun after a fix doesn't leave the old capture beside the new one. Never a
+      // publicly linked file: its unpinned links would serve the new version to anyone.
       for (const file of fresh) {
         const named = existing.filter((a) => a.fileName === file.name);
-        const previous = named.length === 1 && !claimed.has(named[0].id) && fits(file, named[0]) ? named[0] : null;
+        const previous =
+          named.length === 1 && named[0].activePublicLinkCount === 0 && !claimed.has(named[0].id) && fits(file, named[0])
+            ? named[0]
+            : null;
         refsByFile.set(file, await upload(api, task.id, file, previous?.id));
         if (previous) {
           claimed.add(previous.id);
@@ -742,7 +800,7 @@ async function submit(target, packFile, { dryRun, env }) {
       }
     }
     replaceRefs(refs, (file) => refsByFile.get(file));
-    const result = await submitPack(api, task.id, body);
+    const result = await submitPack(api, task.id, body, version);
     const name = task.key ?? target;
     const plans = files.filter((f) => f.plan).map((f) => `${f.display} ${f.plan}`);
     const counts = [
