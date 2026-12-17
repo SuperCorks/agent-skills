@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findTool, prepareFile, signatureMatches } from "./review-pack.mjs";
+import { findTool, fitsKind as scriptFitsKind, hasGithubImageLink, prepareFile, retryDelay, signatureMatches } from "./review-pack.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./review-pack.mjs", import.meta.url));
 const KEY = "kernel-test-key-that-must-never-print";
@@ -51,6 +51,7 @@ async function fakeKernel(t) {
     putKeys: [],
     bumpBeforePut: 0,
     refuse: null,
+    organization: { id: "0b5c1d2e-2222-4222-8222-222222222222", name: "SuperCorks" },
   };
   const server = createServer(async (req, res) => {
     const chunks = [];
@@ -83,16 +84,19 @@ async function fakeKernel(t) {
     if (req.method === "GET" && (match = route.match(/^\/tasks\/([^/]+)$/))) {
       const ref = decodeURIComponent(match[1]);
       if (ref.toLowerCase() !== TASK.key.toLowerCase() && ref !== TASK.id) return fail(404, "not_found", "Task not found");
-      return send(200, { data: { task: { ...TASK, title: "Rich evidence" }, project: null, organization: null } });
+      return send(200, { data: { task: { ...TASK, title: "Rich evidence" }, project: null, organization: state.organization } });
     }
     if (!route.startsWith(`/tasks/${TASK.id}/`)) return fail(404, "not_found", "Not found");
     const rest = route.slice(`/tasks/${TASK.id}`.length);
 
     if (req.method === "GET" && rest === "/attachments") return send(200, { data: state.attachments });
-    if (req.method === "POST" && rest === "/attachments/uploads") {
+    const version = rest.match(/^\/attachments\/([^/]+)\/versions\/uploads$/);
+    if (req.method === "POST" && (rest === "/attachments/uploads" || version)) {
+      const attachmentId = version?.[1];
+      if (attachmentId && !state.attachments.some((a) => a.id === attachmentId)) return fail(404, "not_found", "Attachment not found");
       const { fileName, mediaType, sizeBytes } = json();
       const uploadId = randomUUID();
-      state.uploads.set(uploadId, { uploadId, fileName, mediaType, sizeBytes });
+      state.uploads.set(uploadId, { uploadId, fileName, mediaType, sizeBytes, attachmentId });
       return send(201, {
         data: {
           uploadId,
@@ -108,6 +112,12 @@ async function fakeKernel(t) {
       const upload = state.uploads.get(match[1]);
       const bytes = state.blobs.get(match[1]);
       if (!upload || !bytes || bytes.length !== upload.sizeBytes) return fail(409, "upload_incomplete", "Upload the bytes first");
+      const digest = createHash("sha256").update(bytes).digest("hex");
+      if (upload.attachmentId) {
+        const attachment = state.attachments.find((a) => a.id === upload.attachmentId);
+        Object.assign(attachment, { fileName: upload.fileName, mediaType: upload.mediaType, sizeBytes: bytes.length, sha256: digest, versionNumber: attachment.versionNumber + 1 });
+        return send(201, { data: attachment });
+      }
       const attachment = {
         id: randomUUID(),
         taskId: TASK.id,
@@ -115,7 +125,7 @@ async function fakeKernel(t) {
         fileName: upload.fileName,
         mediaType: upload.mediaType,
         sizeBytes: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
+        sha256: digest,
         createdAt: new Date().toISOString(),
         versionNumber: 1,
       };
@@ -231,7 +241,7 @@ test("uploads each new file once and submits the pack with attachment versions",
   const result = await run(["submit", "krn-163", file], submitEnv(kernel, env));
   assert.equal(result.code, 0, result.stderr);
   assertNoKey(result);
-  assert.match(result.stdout, /KRN-163: uploaded 5 files, reused 0 already on the task\./);
+  assert.match(result.stdout, /KRN-163: uploaded 5 new files, reused 0 already on the task\./);
   assert.match(result.stdout, /Review pack version 1 submitted \(waiting\): https:\/\/app\.krnl\.work\/t\/KRN-163\/review/);
   assert.equal(kernel.count("POST", /\/attachments\/uploads$/), 5);
   assert.equal(kernel.count("PUT", /^\/blob\//), 5);
@@ -259,7 +269,7 @@ test("a second run reuses every attachment with the same SHA-256 and uploads not
   assert.equal((await run(["submit", TASK.key, file], submitEnv(kernel, env))).code, 0);
   const second = await run(["submit", TASK.key, file], submitEnv(kernel, env));
   assert.equal(second.code, 0, second.stderr);
-  assert.match(second.stdout, /uploaded 0 files, reused 5 already on the task/);
+  assert.match(second.stdout, /uploaded 0 new files, reused 5 already on the task/);
   assert.match(second.stdout, /Review pack version 2 submitted/);
   assert.equal(kernel.count("POST", /\/attachments\/uploads$/), 5);
   assert.equal(kernel.attachments.length, 5);
@@ -267,28 +277,59 @@ test("a second run reuses every attachment with the same SHA-256 and uploads not
   assert.equal(kernel.packs[1].version, 1);
 });
 
-test("rereads the version once after a version conflict and retries with a new key", async (t) => {
+test("changed content under an attachment's name becomes its new version", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  const { file, env } = writeFixtures(dir);
+  assert.equal((await run(["submit", TASK.key, file], submitEnv(kernel, env))).code, 0);
+  writeFileSync(path.join(dir, "report.html"), "<!doctype html><title>Audit</title><p>Fixed findings</p>\n");
+  const second = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(second.stdout, /uploaded 0 new files, 1 new version \(report\.html is now version 2\), reused 4 already on the task/);
+  assert.equal(kernel.attachments.length, 5);
+  assert.equal(kernel.count("POST", /\/versions\/uploads$/), 1);
+  const report = kernel.attachments.find((a) => a.fileName === "report.html");
+  assert.deepEqual(kernel.packs[1].reviewPack.items[0].files[1], { id: report.id, version: 2, kind: "document" });
+});
+
+test("a file named like an attachment the pack still shows becomes a new attachment", async (t) => {
+  const kernel = await fakeKernel(t);
+  const dir = workdir(t);
+  const { file, env } = writeFixtures(dir);
+  assert.equal((await run(["submit", TASK.key, file], submitEnv(kernel, env))).code, 0);
+  const old = kernel.attachments.find((a) => a.fileName === "report.html");
+  const pack = JSON.parse(JSON.stringify(kernel.packs[0]));
+  delete pack.version;
+  writeFileSync(path.join(dir, "report.html"), "<!doctype html><title>Audit</title><p>Second report</p>\n");
+  pack.reviewPack.items[0].files = [{ id: old.id, version: 1, kind: "document" }, "report.html"];
+  writeFileSync(file, JSON.stringify(pack));
+  const second = await run(["submit", TASK.key, file], submitEnv(kernel, env));
+  assert.equal(second.code, 0, second.stderr);
+  assert.match(second.stdout, /uploaded 1 new file, reused 0 already on the task/);
+  assert.equal(kernel.count("POST", /\/versions\/uploads$/), 0);
+  assert.equal(old.versionNumber, 1);
+  assert.equal(kernel.attachments.length, 6);
+});
+
+test("stops on a version conflict instead of replacing the other change", async (t) => {
   const kernel = await fakeKernel(t);
   const { file, env } = writeFixtures(workdir(t));
   kernel.bumpBeforePut = 1;
   const result = await run(["submit", TASK.id, file], submitEnv(kernel, env));
-  assert.equal(result.code, 0, result.stderr);
-  assert.match(result.stderr, /rereading its version and retrying once/);
-  assert.equal(kernel.putKeys.length, 2);
-  assert.notEqual(kernel.putKeys[0], kernel.putKeys[1]);
-  assert.equal(kernel.count("GET", /\/review-pack$/), 2);
-  assert.equal(kernel.packs[0].version, 1);
-  assert.match(result.stdout, /Review pack version 2 submitted/);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /The review pack changed while this ran.*run the command again; uploaded files are reused/);
+  assert.equal(kernel.putKeys.length, 1);
+  assert.equal(kernel.packs.length, 0);
 });
 
-test("a second version conflict is reported, not retried again", async (t) => {
+test("refuses a task outside an organization before uploading", async (t) => {
   const kernel = await fakeKernel(t);
   const { file, env } = writeFixtures(workdir(t));
-  kernel.bumpBeforePut = 2;
+  kernel.organization = null;
   const result = await run(["submit", TASK.key, file], submitEnv(kernel, env));
   assert.equal(result.code, 1);
-  assert.match(result.stderr, /Kernel refused the review pack \(HTTP 409 version_conflict\): This record changed since it was loaded/);
-  assert.equal(kernel.putKeys.length, 2);
+  assert.match(result.stderr, /Add KRN-163 to an organization before submitting its review pack; nothing was uploaded/);
+  assert.equal(kernel.count("POST", /\/uploads$/), 0);
 });
 
 test("prints Kernel's refusal and exits non-zero", async (t) => {
@@ -342,17 +383,34 @@ test("refuses a file whose bytes don't match its type, a missing file and a mixe
     writeFileSync(file, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items, questions: [] }));
     return file;
   };
+  writeFileSync(path.join(dir, "report.html"), "<!doctype html><p>x</p>");
+  symlinkSync(path.join(dir, "real.png"), path.join(dir, "link.png"));
+  mkdirSync(path.join(dir, "a"));
+  mkdirSync(path.join(dir, "a-b"));
+  writeFileSync(path.join(dir, "a", "b-c.png"), Buffer.concat([PNG, Buffer.from("one")]));
+  writeFileSync(path.join(dir, "a-b", "c.png"), Buffer.concat([PNG, Buffer.from("two")]));
   const cases = [
     [[{ title: "A", look: "B", file: "fake.png" }], /fake\.png: the contents aren't a PNG/],
+    [[{ title: "A", look: "B", file: { path: "real.png", caption: "Base" } }], /items\[0\]\.file: an item's file takes milliseconds at most, not caption; .*views or files/],
+    [[{ title: "A", look: "B", file: "report.html" }], /items\[0\]\.file: an item's file takes screenshot or video, not an HTML file \(document\)/],
+    [[{ title: "A", look: "B", files: [{ id: "4c1d", kind: "screenshot" }] }], /files\[0\]: an attachment ref needs its id, its version/],
+    [[{ title: "A", look: "B", files: [{ path: "real.png", label: "x" }] }], /files\[0\]: label can't go here/],
+    [[{ title: "A", look: "B", file: "link.png" }], /link\.png: is a symbolic link/],
+    [[{ title: "A", look: "B", files: ["a/b-c.png", "a-b/c.png"] }], /a\/b-c\.png and a-b\/c\.png would both upload as a-b-c\.png/],
     [[{ title: "A", look: "B", file: "gone.png" }], /gone\.png: no such file/],
     [[{ title: "A", look: "B", views: [{ label: "Phone · 390", before: "real.png", after: "flow.svg" }] }], /views\[0\]: give both sides the same kind \(screenshot and diagram\)/],
     [[{ title: "A", look: "B", views: [{ label: "Doc", after: { path: "real.png", kind: "document" } }] }], /a PNG, which can't show as a document/],
   ];
   for (const [items, message] of cases) {
     const result = await run(["submit", TASK.key, write(items)], submitEnv(kernel));
-    assert.equal(result.code, 1);
+    assert.equal(result.code, 1, `expected a refusal matching ${message}`);
     assert.match(result.stderr, message);
   }
+  const bare = path.join(dir, "bare.json");
+  writeFileSync(bare, JSON.stringify({ summary: "Asked: a.\n\nDone: b.", items: [{ title: "A", look: "B" }], questions: [], diagrams: [{ title: "Flow", after: "flow.svg" }] }));
+  const result = await run(["submit", TASK.key, bare], submitEnv(kernel));
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /diagrams\[0\]\.after: give \{file: "flow\.svg"\} for an image/);
   assert.equal(kernel.requests.length, 0);
 });
 
@@ -365,25 +423,58 @@ test("asks for a login shell when the key is missing", async (t) => {
   assert.equal(kernel.requests.length, 0);
 });
 
-test("reads YAML when the yaml package resolves, and otherwise asks for JSON", async (t) => {
+test("asks for JSON when given a YAML pack", async (t) => {
   const dir = workdir(t);
-  writeFileSync(path.join(dir, "a.png"), Buffer.concat([PNG, Buffer.from("a")]));
   const file = path.join(dir, "pack.yaml");
-  writeFileSync(file, 'summary: "Asked: a.\\n\\nDone: b."\nitems:\n  - title: A\n    look: B\n    file: a.png\nquestions: []\n');
+  writeFileSync(file, "summary: x\n");
   const result = await run(["submit", TASK.key, file, "--dry-run"]);
-  let yaml = true;
-  try {
-    await import("yaml");
-  } catch {
-    yaml = false;
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /the pack must be JSON\. Write it as JSON with the same fields instead/);
+});
+
+test("finds GitHub image links the way Kernel does", () => {
+  for (const link of [
+    "https://github.com/user-attachments/assets/1234",
+    "//github.com/user-attachments/x",
+    "https://www.github.com/user-attachments/x",
+    "https://github.com:443/./user-attachments/x",
+    "https://github.com/%75ser-attachments/x",
+    "HTTPS://GITHUB.COM/USER-ATTACHMENTS/X",
+    "https://private-user-images.githubusercontent.com/1/2.png?jwt=x",
+  ])
+    assert.ok(hasGithubImageLink(`see ${link}`), link);
+  for (const text of ["https://github.com/SuperCorks/kernel/pull/1", "https://example.com/user-attachments/x", "user-attachments"])
+    assert.ok(!hasGithubImageLink(text), text);
+});
+
+test("kinds fit types as Kernel's reviewMediaFits decides", () => {
+  const cases = [
+    ["document", "text/plain", "notes.md", true],
+    ["document", "text/plain", "notes.txt", false],
+    ["document", "application/octet-stream", "report.html", true],
+    ["document", "application/xhtml+xml", "page", true],
+    ["diagram", "application/octet-stream", "flow.svg", true],
+    ["diagram", "image/svg+xml", "flow", true],
+    ["screenshot", "image/svg+xml", "flow.svg", false],
+    ["screenshot", "image/png; x=y", "a.png", false],
+    ["screenshot", "image/png", "a", true],
+    ["video", "binary/octet-stream", "clip.m4v", true],
+    ["video", "video/ogg", "clip", true],
+    ["video", "application/octet-stream", "clip.mov", false],
+  ];
+  for (const [kind, type, name, fits] of cases) assert.equal(scriptFitsKind(kind, type, name), fits, `${kind} ${type} ${name}`);
+});
+
+test("waits as Retry-After says up to a minute, and otherwise backs off with jitter", () => {
+  const response = (value) => ({ headers: new Headers(value === undefined ? {} : { "retry-after": value }) });
+  assert.equal(retryDelay(response("2"), 0), 2000);
+  assert.equal(retryDelay(response("60"), 0), 60000);
+  assert.equal(retryDelay(response("61"), 0), null);
+  for (const value of [undefined, "", "soon", "Wed, 21 Oct 2026 07:28:00 GMT", "-1"]) {
+    assert.equal(retryDelay(response(value), 2, () => 0), 1000, String(value));
+    assert.equal(retryDelay(response(value), 2, () => 1), 2000, String(value));
   }
-  if (yaml) {
-    assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /"id": "<a\.png>"/);
-  } else {
-    assert.equal(result.code, 1);
-    assert.match(result.stderr, /Write the pack as JSON/);
-  }
+  assert.equal(retryDelay(null, 10, () => 1), 8000);
 });
 
 test("signatures match their types", () => {

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // review-pack: submit a Kernel task's review pack with its captures in one step. Wherever a
 // capture goes, the pack may name a local file. Every file is checked before any network call;
-// each new one is uploaded to the task once, or an attachment whose current version has the same
-// SHA-256 is reused, and the pack is sent with the exact attachment versions Kernel expects and
-// the pack's current version. See ../references/review-packs.md and the Agent API guide's
+// an attachment whose current version has the same SHA-256 is reused, changed content under the
+// name of an attachment becomes its new version, any other file is uploaded once, and the pack is
+// sent with the exact attachment versions Kernel expects and the pack's current version. See ../references/review-packs.md and the Agent API guide's
 // "Task review packs".
 import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -11,6 +11,7 @@ import {
   accessSync,
   closeSync,
   constants,
+  lstatSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -19,23 +20,22 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const execFileP = promisify(execFile);
 
 const USAGE = `Usage:
-  review-pack.mjs submit <TASK-KEY|task-uuid> <pack.json|pack.yaml> [--dry-run]
+  review-pack.mjs submit <TASK-KEY|task-uuid> <pack.json> [--dry-run]
 
 The pack file is the review-pack PUT body without "version": {revision?, reviewPack, decisions?,
 risks?, followUps?, pullRequests?, commits?, tags?, checks?, deployment?}, or the reviewPack alone
-when "summary" is at its top level. Wherever a capture goes (an item's file, files and views, the
+when "summary" is at its top level. Wherever a capture goes (an item's files and views, the
 walkthrough, the explainer, a diagram side's file), give a path relative to the pack file or
-{path, kind?, caption?, revision?, milliseconds?}. Attachment refs {id, version, kind} are kept.
-YAML needs the "yaml" package where Node can find it; JSON always works.
+{path, kind?, caption?, revision?, milliseconds?}. An item's single "file" is the older shape: a
+screenshot or video with milliseconds at most. Attachment refs {id, version, kind} are kept.
 
 --dry-run checks every file and prints the body with placeholder refs, with no network call.
 Submitting needs KERNEL_AGENT_API_KEY; run through zsh -lic when the process lacks it.`;
@@ -45,9 +45,10 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const MAX_BYTES = 50 * 1024 * 1024;
 const TRANSCODE_ABOVE = 25 * 1024 * 1024;
 const MEDIA_LIMIT = 40;
-// Kernel's own check and message (packages/domain/src/sprint-proof.ts), applied before uploading.
-const GITHUB_IMAGE_LINK =
-  /https?:\/\/(?:github\.com\/user-attachments\/|private-user-images\.githubusercontent\.com\/)/i;
+// Kernel's own check and message (hasGithubImageLink in packages/domain/src/sprint-proof.ts),
+// applied before uploading: any spelling of a GitHub user-attachments path, or a private image.
+const GITHUB_ADDRESS =
+  /(?:https?:)?\/\/(?:(?:www\.)?github\.com|(private-user-images\.githubusercontent\.com))(?::\d+)?([^\s"'<>\\]*)/gi;
 const GITHUB_IMAGE_LINK_MESSAGE =
   "Upload this image to the task and reference it in a view. GitHub’s image links need a GitHub sign-in.";
 
@@ -83,15 +84,16 @@ const LABELS = {
 };
 const RASTER = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
 const KINDS = ["screenshot", "video", "diagram", "document"];
-// Which kinds each place in a pack takes, as Kernel's schema allows them.
+// Which kinds each place in a pack takes, and what may go beside them, as Kernel's schema allows.
+// An item's single `file` keeps its first shape so an older release still reads it: a screenshot
+// or video with milliseconds at most.
 const SLOTS = {
-  item: { kinds: KINDS, name: "an item's file" },
-  view: { kinds: ["screenshot", "video", "diagram"], name: "a view" },
-  video: { kinds: ["video"], name: "a walkthrough or explainer" },
-  diagram: { kinds: ["diagram", "screenshot"], name: "a diagram side" },
+  legacy: { kinds: ["screenshot", "video"], extras: ["milliseconds"], name: "an item's file" },
+  item: { kinds: KINDS, extras: ["milliseconds", "revision", "caption"], name: "an item's files" },
+  view: { kinds: ["screenshot", "video", "diagram"], extras: ["milliseconds", "revision", "caption"], name: "a view" },
+  video: { kinds: ["video"], extras: ["milliseconds", "revision", "caption"], name: "a walkthrough or explainer" },
+  diagram: { kinds: ["diagram", "screenshot"], extras: ["milliseconds", "revision", "caption"], name: "a diagram side" },
 };
-const LOCAL_KEYS = new Set(["path", "kind", "caption", "revision", "milliseconds"]);
-const PASS_THROUGH = ["milliseconds", "revision", "caption"];
 
 class Refusal extends Error {}
 class KernelError extends Error {
@@ -143,22 +145,29 @@ export function findTool(name, env = process.env) {
   return null;
 }
 
-/** Whether an attachment of this type can be shown as this kind, as Kernel checks it. */
+/**
+ * Whether an attachment of this type can be shown as this kind: Kernel's reviewMediaFits
+ * (packages/domain/src/sprint-proof.ts). A generic type, or Markdown stored as plain text, counts
+ * by the file's extension; a screenshot needs its exact inline type.
+ */
 export function fitsKind(kind, mediaType, fileName = "") {
-  const type = String(mediaType).split(";")[0].trim().toLowerCase();
+  const raw = String(mediaType ?? "");
+  const type = raw.split(";")[0].trim().toLowerCase();
+  const extension = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase() ?? "";
+  const generic = !type || type === "application/octet-stream" || type === "binary/octet-stream";
   switch (kind) {
     case "video":
-      return (
-        ["video/mp4", "video/webm", "video/ogg"].includes(type) ||
-        (["", "application/octet-stream", "binary/octet-stream"].includes(type) &&
-          /\.(mp4|m4v|webm)$/i.test(fileName))
-      );
+      return ["video/mp4", "video/webm", "video/ogg"].includes(type) || (generic && ["mp4", "m4v", "webm"].includes(extension));
     case "screenshot":
-      return RASTER.has(type);
+      return RASTER.has(raw);
     case "diagram":
-      return RASTER.has(type) || type === "image/svg+xml";
+      return RASTER.has(raw) || type === "image/svg+xml" || (generic && extension === "svg");
     case "document":
-      return ["text/html", "application/pdf", "text/markdown"].includes(type);
+      return (
+        ["text/html", "application/xhtml+xml", "application/pdf", "text/markdown", "text/x-markdown"].includes(type) ||
+        ((generic || type === "text/plain") && ["md", "markdown"].includes(extension)) ||
+        (generic && ["html", "htm", "pdf"].includes(extension))
+      );
     default:
       return false;
   }
@@ -293,8 +302,12 @@ export async function prepareFile(file, options = {}) {
   const transcodeAbove = options.transcodeAbove ?? TRANSCODE_ABOVE;
   let stat;
   try {
+    // A link could point anywhere on the machine; a capture is the file the agent saved.
+    if (lstatSync(file).isSymbolicLink())
+      throw new Refusal(`${display}: is a symbolic link; give the capture's own path.`);
     stat = statSync(file);
-  } catch {
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
     throw new Refusal(`${display}: no such file.`);
   }
   if (!stat.isFile()) throw new Refusal(`${display}: not a file.`);
@@ -312,6 +325,7 @@ export async function prepareFile(file, options = {}) {
     tooLarge(stat.size, video ? "install ffmpeg so it can be re-encoded, or trim it" : "compress or trim it");
   await checkContent(file, mediaType, display, tools);
   const upload = { display, name: name ?? path.basename(file) };
+  if (reencode) upload.name = upload.name.replace(/\.[^.]+$/, "") + ".mp4";
   if (reencode && dryRun)
     return { ...upload, path: file, mediaType: "video/mp4", size: stat.size, sha256: null, plan: `re-encoded from ${mib(stat.size)} to H.264 at most 1280 px wide at submit` };
   let source = file;
@@ -319,21 +333,44 @@ export async function prepareFile(file, options = {}) {
   if (reencode) {
     source = await transcode(file, display, tools.ffmpeg, temp);
     type = "video/mp4";
-    upload.name = upload.name.replace(/\.[^.]+$/, "") + ".mp4";
     upload.plan = `re-encoded from ${mib(stat.size)}`;
     await checkContent(source, type, `${display} (re-encoded)`, tools);
   }
+  // Only the hash is kept: the bytes are read again at upload and must still match it.
   const bytes = readFileSync(source);
   tooLarge(bytes.length, "trim it");
-  return { ...upload, path: source, mediaType: type, size: bytes.length, bytes, sha256: sha256(bytes) };
+  return { ...upload, path: source, mediaType: type, size: bytes.length, sha256: sha256(bytes) };
 }
 
-/** Every string in the pack that is a GitHub image link, as its place in the pack. */
+/** Whether text holds a GitHub image link, read as Kernel reads it (its JSON form). */
+export function hasGithubImageLink(text) {
+  for (const [, privateImage, rest] of JSON.stringify(text).matchAll(GITHUB_ADDRESS)) {
+    if (privateImage) return true;
+    let route = rest ?? "";
+    try {
+      route = decodeURIComponent(route);
+    } catch {
+      // keep it encoded
+    }
+    try {
+      const { pathname } = new URL(route.startsWith("/") ? route : "/" + route, "https://github.com");
+      if (/^\/user-attachments\//i.test(pathname)) return true;
+    } catch {
+      // not a path
+    }
+  }
+  return false;
+}
+
+/** Every key or string in the pack that is a GitHub image link, as its place in the pack. */
 function githubImageLinks(value, where = "") {
-  if (typeof value === "string") return GITHUB_IMAGE_LINK.test(value) ? [where] : [];
+  if (typeof value === "string") return hasGithubImageLink(value) ? [where] : [];
   if (Array.isArray(value)) return value.flatMap((v, i) => githubImageLinks(v, `${where}[${i}]`));
   if (isObject(value))
-    return Object.entries(value).flatMap(([k, v]) => githubImageLinks(v, where ? `${where}.${k}` : k));
+    return Object.entries(value).flatMap(([k, v]) => {
+      const at = where ? `${where}.${k}` : k;
+      return [...(hasGithubImageLink(k) ? [at + " (its key)"] : []), ...githubImageLinks(v, at)];
+    });
   return [];
 }
 
@@ -350,7 +387,7 @@ function mediaRefs(pack) {
   add(pack, "explainer", "video", "reviewPack.explainer");
   list(pack.items).forEach((item, i) => {
     const at = `reviewPack.items[${i}]`;
-    add(item, "file", "item", `${at}.file`);
+    add(item, "file", "legacy", `${at}.file`);
     list(item?.views).forEach((view, j) => {
       add(view, "before", "view", `${at}.views[${j}].before`);
       add(view, "after", "view", `${at}.views[${j}].after`);
@@ -358,19 +395,35 @@ function mediaRefs(pack) {
     list(item?.files).forEach((_, j) => add(item.files, j, "item", `${at}.files[${j}]`));
   });
   list(pack.diagrams).forEach((diagram, i) => {
-    for (const side of ["before", "after"])
-      add(diagram?.[side], "file", "diagram", `reviewPack.diagrams[${i}].${side}.file`);
+    for (const side of ["before", "after"]) {
+      const where = `reviewPack.diagrams[${i}].${side}`;
+      if (typeof diagram?.[side] === "string")
+        throw new Refusal(`${where}: give {file: "${diagram[side]}"} for an image, or {mermaid: "…"} for Kernel to draw.`);
+      add(diagram?.[side], "file", "diagram", `${where}.file`);
+    }
   });
   for (const ref of refs) {
-    const { value, where } = ref;
+    const { value, where, slot } = ref;
+    const { extras, name } = SLOTS[slot];
+    const onlyKeys = (base) => {
+      const keys = Object.keys(value);
+      const richer = keys.filter((key) => slot === "legacy" && (key === "caption" || key === "revision"));
+      if (richer.length)
+        throw new Refusal(`${where}: ${name} takes milliseconds at most, not ${richer.join(" or ")}; for a caption or revision, put the capture in the item's views or files.`);
+      const unknown = keys.filter((key) => !base.includes(key) && !extras.includes(key));
+      if (unknown.length)
+        throw new Refusal(`${where}: ${unknown.join(", ")} can't go here; use ${[...base, ...extras].join(", ")}.`);
+    };
     if (typeof value === "string") ref.local = { path: value };
     else if (isObject(value) && "path" in value) {
-      const extra = Object.keys(value).filter((key) => !LOCAL_KEYS.has(key));
-      if (extra.length)
-        throw new Refusal(`${where}: ${extra.join(", ")} can't go beside path; use kind, caption, revision or milliseconds.`);
+      onlyKeys(["path", "kind"]);
       ref.local = value;
-    } else if (!isObject(value) || !("id" in value))
-      throw new Refusal(`${where}: give a file path, {path, …} or an attachment's {id, version, kind}.`);
+    } else if (isObject(value) && "id" in value) {
+      onlyKeys(["id", "version", "kind"]);
+      // An attachment already on the task is sent as is, so it must already be a whole ref.
+      if (typeof value.id !== "string" || !Number.isInteger(value.version) || value.version < 1 || typeof value.kind !== "string")
+        throw new Refusal(`${where}: an attachment ref needs its id, its version (a whole number from 1) and its kind.`);
+    } else throw new Refusal(`${where}: give a file path, {path, …} or an attachment's {id, version, kind}.`);
     if (ref.local && (typeof ref.local.path !== "string" || !ref.local.path.trim()))
       throw new Refusal(`${where}: path must be a file path.`);
     if (ref.local && /^[a-z][a-z0-9+.-]*:\/\//i.test(ref.local.path))
@@ -433,37 +486,28 @@ async function prepareAll(refs, baseDir, options) {
     const key = ref.file.sha256 ? `${ref.file.sha256} ${ref.file.mediaType}` : ref.file.path;
     ref.file = distinct.get(key);
   }
+  // A file's name picks the attachment it may become a new version of, so two files can't share one.
+  const byName = new Map();
+  for (const file of distinct.values()) {
+    const other = byName.get(file.name);
+    if (other)
+      throw new Refusal(`${other.display} and ${file.display} would both upload as ${file.name}; rename one of them.`);
+    byName.set(file.name, file);
+  }
   return [...distinct.values()];
 }
 
 /** Put each capture's attachment version (or a placeholder) where the pack named its file. */
 function replaceRefs(refs, refOf) {
   for (const ref of refs.filter((r) => r.local)) {
-    const extras = Object.fromEntries(PASS_THROUGH.filter((k) => ref.local[k] !== undefined).map((k) => [k, ref.local[k]]));
-    ref.holder[ref.key] = { ...refOf(ref.file), kind: ref.kind, ...extras };
+    const extras = SLOTS[ref.slot].extras.filter((k) => ref.local[k] !== undefined);
+    ref.holder[ref.key] = { ...refOf(ref.file), kind: ref.kind, ...Object.fromEntries(extras.map((k) => [k, ref.local[k]])) };
   }
 }
 
-async function loadYaml() {
-  const attempts = [
-    () => import("yaml"),
-    () => import(pathToFileURL(createRequire(path.join(process.cwd(), "package.json")).resolve("yaml")).href),
-  ];
-  for (const attempt of attempts) {
-    try {
-      const module = await attempt();
-      const parse = module.parse ?? module.default?.parse;
-      if (parse) return parse;
-    } catch {
-      // try the next place
-    }
-  }
-  throw new Refusal(
-    "Reading YAML needs the yaml package, which Node can't find from this skill or the current directory. Write the pack as JSON with the same fields instead.",
-  );
-}
-
-async function readPack(file) {
+function readPack(file) {
+  if (/\.ya?ml$/i.test(file))
+    throw new Refusal(`${file}: the pack must be JSON. Write it as JSON with the same fields instead.`);
   let text;
   try {
     text = readFileSync(file, "utf8");
@@ -472,10 +516,9 @@ async function readPack(file) {
   }
   let body;
   try {
-    body = /\.ya?ml$/i.test(file) ? (await loadYaml())(text) : JSON.parse(text);
+    body = JSON.parse(text);
   } catch (error) {
-    if (error instanceof Refusal) throw error;
-    throw new Refusal(`${file} isn't valid ${/\.ya?ml$/i.test(file) ? "YAML" : "JSON"}: ${error.message}`);
+    throw new Refusal(`${file} isn't valid JSON: ${error.message}`);
   }
   if (!isObject(body)) throw new Refusal(`${file}: the pack must be an object.`);
   if ("summary" in body) body = { reviewPack: body };
@@ -501,10 +544,21 @@ function apiBase(env) {
   return raw.replace(/\/+$/, "");
 }
 
-function retryDelay(response, attempt) {
-  const seconds = Number(response?.headers.get("retry-after"));
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds, 30) * 1000;
-  return 500 * 2 ** attempt + Math.random() * 250;
+const LONGEST_WAIT = 60;
+
+/**
+ * How long to wait before retry `attempt` (from 0): Kernel's Retry-After in seconds when it sends a
+ * number, otherwise exponential backoff with jitter. Null when Kernel asks for more than a minute,
+ * so the command stops rather than sit there.
+ */
+export function retryDelay(response, attempt, random = Math.random) {
+  const header = response?.headers?.get("retry-after")?.trim();
+  if (header && /^\d+$/.test(header)) {
+    const seconds = Number(header);
+    return seconds > LONGEST_WAIT ? null : seconds * 1000;
+  }
+  const ceiling = Math.min(500 * 2 ** attempt, 8000);
+  return Math.round(ceiling / 2 + random() * (ceiling / 2));
 }
 
 /** Agent API calls with the bearer key; mutations carry one Idempotency-Key across retries. */
@@ -529,7 +583,10 @@ function kernelClient(base, key) {
         throw new Refusal(`Couldn't reach Kernel for ${what}: ${error.cause?.code ?? error.message}.`);
       }
       if ((response.status === 429 || response.status >= 500) && attempt < 3) {
-        await sleep(retryDelay(response, attempt));
+        const wait = retryDelay(response, attempt);
+        if (wait === null)
+          throw new Refusal(`Kernel asked to wait ${response.headers.get("retry-after")} seconds before ${what}; run the command again then. Files already uploaded are reused.`);
+        await sleep(wait);
         continue;
       }
       const text = await response.text();
@@ -561,15 +618,22 @@ function checkUploadUrl(value) {
     throw new Refusal("Kernel's uploadUrl isn't HTTPS; not sending the file.");
 }
 
-/** The three-step direct upload: intent, the bytes to storage, then completion. */
-async function upload(api, taskId, file) {
+/**
+ * The three-step direct upload: intent, the bytes to storage, then completion. With `attachmentId`
+ * the file becomes that attachment's new current version instead of a new attachment.
+ */
+async function upload(api, taskId, file, attachmentId) {
   const route = `/tasks/${taskId}/attachments/uploads`;
-  const intent = (await api.post(route, { fileName: file.name, mediaType: file.mediaType, sizeBytes: file.size }, `the upload of ${file.display}`)).data;
+  const intentRoute = attachmentId ? `/tasks/${taskId}/attachments/${attachmentId}/versions/uploads` : route;
+  const bytes = readFileSync(file.path);
+  if (sha256(bytes) !== file.sha256)
+    throw new Refusal(`${file.display} changed since it was checked; run the command again.`);
+  const intent = (await api.post(intentRoute, { fileName: file.name, mediaType: file.mediaType, sizeBytes: file.size }, `the upload of ${file.display}`)).data;
   checkUploadUrl(intent.uploadUrl);
   // Storage gets only the headers Kernel signed, never the API key.
   let response;
   try {
-    response = await fetch(intent.uploadUrl, { method: intent.method ?? "PUT", headers: intent.headers ?? {}, body: file.bytes });
+    response = await fetch(intent.uploadUrl, { method: intent.method ?? "PUT", headers: intent.headers ?? {}, body: bytes });
   } catch (error) {
     throw new Refusal(`Uploading ${file.display} failed: ${error.cause?.code ?? error.message}. Run the command again.`);
   }
@@ -580,23 +644,25 @@ async function upload(api, taskId, file) {
   const done = (await api.post(`${route}/${intent.uploadId}/complete`, undefined, `completing the upload of ${file.display}`)).data;
   if (done.sha256 && done.sha256 !== file.sha256)
     throw new Refusal(`Kernel stored ${file.display} with a different SHA-256; run the command again.`);
-  // A new attachment starts at version 1.
-  return { id: done.id, version: done.versionNumber ?? 1 };
+  if (!Number.isInteger(done.versionNumber))
+    throw new Refusal(`Kernel didn't say which version of ${file.display} it stored; run the command again.`);
+  return { id: done.id, version: done.versionNumber };
 }
 
-/** Submit with the current version; after a version conflict, reread it once and retry with a new key. */
+/**
+ * Submit with the pack's current version. A conflict means someone changed the pack while this
+ * ran, so it stops rather than replace their change unseen.
+ */
 async function submitPack(api, taskId, body) {
-  for (let attempt = 0; ; attempt++) {
-    const state = (await api.get(`/tasks/${taskId}/review-pack`, "reading the review pack")).data;
-    try {
-      return (await api.put(`/tasks/${taskId}/review-pack`, { version: state.version, ...body }, "the review pack")).data;
-    } catch (error) {
-      if (attempt === 0 && error instanceof KernelError && error.code === "version_conflict") {
-        console.error("The review pack changed since it was read; rereading its version and retrying once.");
-        continue;
-      }
-      throw error;
-    }
+  const state = (await api.get(`/tasks/${taskId}/review-pack`, "reading the review pack")).data;
+  try {
+    return (await api.put(`/tasks/${taskId}/review-pack`, { version: state.version, ...body }, "the review pack")).data;
+  } catch (error) {
+    if (error instanceof KernelError && error.code === "version_conflict")
+      throw new Refusal(
+        "The review pack changed while this ran: someone submitted or reviewed it. Read it in Kernel, update the pack file if needed and run the command again; uploaded files are reused.",
+      );
+    throw error;
   }
 }
 
@@ -619,7 +685,7 @@ async function submit(target, packFile, { dryRun, env }) {
       "KERNEL_AGENT_API_KEY isn't set in this process. Run the command through a login shell, for example: zsh -lic 'node <kernel skill>/scripts/review-pack.mjs submit KEY pack.json'",
     );
   const packPath = path.resolve(packFile);
-  const body = await readPack(packPath);
+  const body = readPack(packPath);
   const links = githubImageLinks(body);
   if (links.length)
     throw new Refusal(`Refused before uploading anything: ${links.join(", ")} ${links.length === 1 ? "is a GitHub image link" : "are GitHub image links"}.\n${GITHUB_IMAGE_LINK_MESSAGE}`);
@@ -639,34 +705,52 @@ async function submit(target, packFile, { dryRun, env }) {
     const api = kernelClient(apiBase(env), key);
     const read = (await api.get(`/tasks/${encodeURIComponent(target)}`, `reading task ${target}`)).data;
     const task = read.task ?? read;
+    if (!(read.organization?.id ?? task.organizationId))
+      throw new Refusal(`Add ${task.key ?? target} to an organization before submitting its review pack; nothing was uploaded.`);
     const refsByFile = new Map();
+    const versions = [];
     let uploaded = 0;
     let reused = 0;
     if (files.length) {
       const existing = (await api.get(`/tasks/${task.id}/attachments`, "listing the task's attachments")).data ?? [];
+      const kindsOf = (file) => refs.filter((r) => r.file === file).map((r) => r.kind);
+      const fits = (file, attachment) => kindsOf(file).every((k) => fitsKind(k, attachment.mediaType, attachment.fileName));
+      // Attachments the pack already shows at a version, or this run reuses, keep that version current.
+      const claimed = new Set(refs.filter((r) => !r.local).map((r) => r.value.id));
+      // The list carries each attachment's current-version SHA-256 and number. Matching bytes are
+      // reused when the stored type also fits every kind the pack asks of them.
+      const fresh = [];
       for (const file of files) {
-        // The list carries each attachment's current-version SHA-256 and number. Matching bytes are
-        // reused only when the stored type also fits every kind the pack asks of them. Changed
-        // content becomes a new attachment rather than a new version of a same-named one, since
-        // a pack's other captures must stay their attachments' current versions.
-        const kinds = refs.filter((r) => r.file === file).map((r) => r.kind);
-        const match = existing.find(
-          (a) => a.sha256 === file.sha256 && Number.isInteger(a.versionNumber) && kinds.every((k) => fitsKind(k, a.mediaType, a.fileName)),
-        );
-        if (match) {
+        const match = existing.find((a) => a.sha256 === file.sha256 && Number.isInteger(a.versionNumber) && fits(file, a));
+        if (!match) fresh.push(file);
+        else {
           refsByFile.set(file, { id: match.id, version: match.versionNumber });
+          claimed.add(match.id);
           reused++;
-        } else {
-          refsByFile.set(file, await upload(api, task.id, file));
-          uploaded++;
         }
+      }
+      // Changed content under the name of one attachment nothing else here uses becomes its new
+      // version, so a rerun after a fix doesn't leave the old capture beside the new one.
+      for (const file of fresh) {
+        const named = existing.filter((a) => a.fileName === file.name);
+        const previous = named.length === 1 && !claimed.has(named[0].id) && fits(file, named[0]) ? named[0] : null;
+        refsByFile.set(file, await upload(api, task.id, file, previous?.id));
+        if (previous) {
+          claimed.add(previous.id);
+          versions.push(`${file.name} is now version ${refsByFile.get(file).version}`);
+        } else uploaded++;
       }
     }
     replaceRefs(refs, (file) => refsByFile.get(file));
     const result = await submitPack(api, task.id, body);
     const name = task.key ?? target;
     const plans = files.filter((f) => f.plan).map((f) => `${f.display} ${f.plan}`);
-    console.log(`${name}: uploaded ${uploaded} file${uploaded === 1 ? "" : "s"}, reused ${reused} already on the task.${plans.length ? ` ${plans.join("; ")}.` : ""}`);
+    const counts = [
+      `uploaded ${uploaded} new file${uploaded === 1 ? "" : "s"}`,
+      ...(versions.length ? [`${versions.length} new version${versions.length === 1 ? "" : "s"} (${versions.join(", ")})`] : []),
+      `reused ${reused} already on the task`,
+    ];
+    console.log(`${name}: ${counts.join(", ")}.${plans.length ? ` ${plans.join("; ")}.` : ""}`);
     console.log(`Review pack version ${result.version} submitted (${result.state}): ${result.url}`);
   } finally {
     for (const dir of temp) rmSync(dir, { recursive: true, force: true });

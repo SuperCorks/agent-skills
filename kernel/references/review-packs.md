@@ -29,7 +29,7 @@ Each item, most important first, is one thing to look at. Write its `look` (what
 
 ### Submit
 
-Write the pack as JSON with a local path wherever a capture goes, and submit it with `scripts/review-pack.mjs`. It checks every file before uploading anything, uploads each new file to the task once, reuses files already there, reads the current `version` and retries once after a version conflict. Run it through `zsh -lic` when `KERNEL_AGENT_API_KEY` isn't in the process.
+Write the pack as JSON with a local path wherever a capture goes, and submit it with `scripts/review-pack.mjs`. It checks every file before uploading anything, reuses files already on the task, makes changed content under an attachment's name that attachment's new version, uploads the rest once and sends the pack's current `version`. When someone changes the pack while it runs, it stops: read the pack in Kernel and run it again. Run it through `zsh -lic` when `KERNEL_AGENT_API_KEY` isn't in the process.
 
 ```bash
 node <kernel skill>/scripts/review-pack.mjs submit KRN-163 review-pack.json --dry-run
@@ -57,6 +57,6 @@ node <kernel skill>/scripts/review-pack.mjs submit KRN-163 review-pack.json
 }
 ```
 
-A capture is a path relative to the pack file or `{path, kind?, caption?, revision?, milliseconds?}`; the script infers the kind and puts the attachment's `{id, version, kind}` in its place. YAML works when the `yaml` package resolves. The script prints the pack's `url`: give it to the user with the work summary. On a refusal it prints Kernel's error. A failed submission doesn't block anything else: say in the work summary and your reply that it failed, with that error.
+A capture is a path relative to the pack file or `{path, kind?, caption?, revision?, milliseconds?}`; the script infers the kind and puts the attachment's `{id, version, kind}` in its place. An item's single `file` keeps its older shape, a screenshot or video with `milliseconds` at most: put a capture with a caption or revision in the item's `views` or `files`. The script prints the pack's `url`: give it to the user with the work summary. On a refusal it prints Kernel's error. A failed submission doesn't block anything else: say in the work summary and your reply that it failed, with that error.
 
 When you address requested changes, or a new commit changes the result, retake what changed and submit again. Requested changes reach you as a message in the thread; `state` is `changes_requested` until you resubmit.

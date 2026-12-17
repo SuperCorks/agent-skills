@@ -76,7 +76,7 @@ When the work belongs to a Kernel task, attach the report through the `kernel` s
 3. Read the attachment's checks and fix every problem (rebuild with the current brand kit on `brand_outdated`).
 4. When you revise the report, upload it as a new version of the same attachment, never as a second attachment.
 
-The task's review pack shows the same captures: each changed comment's before and after as a `views` pair labelled with the window width, and the report as a `document` referenced by its attachment's `{id, version}`. The `kernel` skill's review packs say when to submit it; its `scripts/review-pack.mjs` uploads the screenshots.
+The task's review pack shows the same captures: each changed comment's before and after as a `views` pair labelled with the window width, and the report referenced by its attachment's `{id, version, kind: "document"}`. The `kernel` skill's review packs say when to submit it; its `scripts/review-pack.mjs` uploads the screenshots.
 
 ### 8. Hand off and offer the Pastel updates
 
