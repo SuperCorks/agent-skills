@@ -76,6 +76,8 @@ When the work belongs to a Kernel task, attach the report through the `kernel` s
 3. Read the attachment's checks and fix every problem (rebuild with the current brand kit on `brand_outdated`).
 4. When you revise the report, upload it as a new version of the same attachment, never as a second attachment.
 
+The task's review pack shows the same captures: each changed comment's before and after as a `views` pair labelled with the window width, and the report as a `document` referenced by its attachment's `{id, version}`. The `kernel` skill's review packs say when to submit it; its `scripts/review-pack.mjs` uploads the screenshots.
+
 ### 8. Hand off and offer the Pastel updates
 
 Summarize the round per comment and link the report, the pull request, and the Kernel attachment. Then ask about Pastel. For example: "Move #34–#40 to In review once this is on staging?", or "Resolve them and start version 3.0?". Change statuses or create a version only after the user says so (see [Comment statuses](../SKILL.md#comment-statuses) and [Versions](../SKILL.md#versions)).
