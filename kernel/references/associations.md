@@ -6,6 +6,10 @@ not an implicit override. In `ask`, show the thread title/link and target task k
 approval may cover several named targets together. In `yolo`, proceed for confirmed work targets,
 including tasks discovered during the assignment. Skip an association that already exists.
 
+In T3 Code, when `t3_thread_kernel` is available, set the task with it instead of steps 2–4: it also
+links the thread. Use those steps only for additional tasks, or when the tool reports that the link
+failed.
+
 1. Establish the current thread's integration, exact thread ID/deep link, and host/environment from
    trusted runtime metadata or a thread tool. In T3 Code, use the T3 thread and environment, even
    when the provider is Codex: a native `CODEX_THREAD_ID` may identify its underlying session,
