@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import shlex
 
-from .hosts import require
+from .hosts import decode, require
 
 
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([a-zA-Z_]\w*))")
@@ -11,6 +11,32 @@ ASSIGNMENT = re.compile(r"([a-zA-Z_]\w*)=(.*)", re.S)
 SEPARATORS = {";", "&&", "||", "|", "&", "(", ")"}
 LITERAL_DOLLAR = "\x01"
 DOCUMENT = "\x02"
+
+DRIVE_PARAMS = re.compile(
+    r"""(?<![\w.-])gws[ \t]+drive[ \t]+permissions[ \t]+create[ \t]+(?:\\\n[ \t]*)?"""
+    r"""--params(?:[ \t]+|=)(?P<arg>'[^']*'|"(?:[^"\\]|\\.)*")(?=$|[\s;&|<>])"""
+)
+
+
+def drive_evidence(command):
+    """Hide only a disabled notification key from both raw and token scans."""
+    key = "sendNotificationEmail"
+    if key not in command:
+        return command
+
+    def project(match):
+        try:
+            # Parse the quoted JSON without expanding file IDs or executing shell code.
+            raw, = shlex.split(match["arg"])
+            params = decode(raw)
+        except (ValueError, RecursionError):
+            return match[0]
+        if (isinstance(params, dict) and params.get(key) is False and raw.count(key) == 1
+                and re.search(r'"sendNotificationEmail"\s*:', raw)):
+            return match[0].replace(key, "disabled")
+        return match[0]
+
+    return DRIVE_PARAMS.sub(project, command)
 
 
 def expand(text, root, variables):

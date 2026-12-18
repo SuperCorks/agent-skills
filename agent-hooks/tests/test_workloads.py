@@ -10,6 +10,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from agent_hooks.policy import check
 
 
+SILENT_SHARE = """gws drive permissions create --params '{"fileId":"demo","sendNotificationEmail":false}'"""
+SHARE_LOOP = r'''
+F=demo
+for e in one@example.invalid two@example.invalid three@example.invalid; do
+  gswitch run demo -- gws drive permissions create --params "{\"fileId\":\"$F\",\"sendNotificationEmail\":false,\"fields\":\"type,role,emailAddress\"}" --json "{\"type\":\"user\",\"role\":\"writer\",\"emailAddress\":\"$e\"}" 2>&1 | grep -v keyring
+done
+gswitch run demo -- gws drive permissions list --params "{\"fileId\":\"$F\"}"
+python3 -m json.tool note.json | cut -c1-1500
+'''
+
 EVERYDAY = (
     "pwd", "git status -sb", "git diff --stat", "git diff -- src/app.py",
     "git log -5 --oneline", "git show HEAD:src/mail_sender.py", "git branch --all",
@@ -41,6 +51,9 @@ EVERYDAY = (
     "gws gmail +send --draft", "gws gmail +reply --dry-run",
     "gws drive files list", "gws calendar events list", "gws docs documents get",
     "gws sheets spreadsheets get", "gswitch run demo -- gws drive files get",
+    SILENT_SHARE, SHARE_LOOP, SILENT_SHARE.replace(":false", ": false"),
+    SILENT_SHARE.replace("--params ", "--params="),
+    SILENT_SHARE.replace("--params", "\\\n  --params"),
     "docker compose ps", "docker compose logs --tail 20", "go test ./...",
     "cargo check", "ruby -v", "terraform fmt -check", "swift test", "make test",
     "git status; python3 $TMPDIR/read.py", "cat > query.py <<'PY'\nprint(1)\nPY\npython3 query.py",
@@ -48,6 +61,16 @@ EVERYDAY = (
 )
 
 SENDS = (
+    *(SILENT_SHARE.replace("false", value) for value in (
+        "true", '"false"', "0", "null", "$flag", 'true,"sendNotificationEmail":false',
+    )),
+    SILENT_SHARE.replace("drive permissions create", "other operation"),
+    SILENT_SHARE.replace("--params", "--json"),
+    SILENT_SHARE.replace("false", "false,"),
+    SILENT_SHARE + "; " + SILENT_SHARE.replace("false", "true"),
+    SILENT_SHARE + " && gws gmail users drafts send",
+    SILENT_SHARE + "; python3 task.py",
+    SILENT_SHARE.replace('"demo"', '"send_email"'),
     "gws gmail +send", "gws gmail +reply", "gws gmail +forward",
     "gswitch run demo -- gws gmail users messages send", "gws gmail users drafts send",
     "gws gmail users 'drafts' 'send'", "curl https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
