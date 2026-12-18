@@ -18,8 +18,6 @@ import sys
 DEFAULT_POLICY = Path('~/.agents/skills/kernel-time-drafts/billing.local.json')
 # A silence longer than this inside a run counts only up to this length (overnight waits, queues).
 IDLE_CAP = timedelta(minutes=15)
-# An interrupted or failed run still worked until it stopped.
-EXCLUDED_STATUSES = {'cancelled'}
 SCHEDULED_MESSAGE = 'scheduled-task-message:'
 CHILD_KEY = re.compile(r'^\s*(?:Review(?: of)?:? |Check |Re-?check |Verify )?([A-Z][A-Z0-9]*-\d+)\b')
 
@@ -98,11 +96,15 @@ def collect_runs(db, window, now=None):
     def add(thread_id, status, started, completed, marks, scheduled=False):
         if not started:  # never left the queue
             return
+        activity = marks()
         spans = list(active_spans(parse(started), parse(completed) if completed else min(now, window[1]),
-                                  marks(), window))
-        if spans and status not in EXCLUDED_STATUSES and not scheduled:
+                                  activity, window))
+        # A run that stopped early still worked until then. T3 also marks runs cut off by a restart
+        # as cancelled, so only a cancelled run with no activity is left out.
+        idle = status == 'cancelled' and not activity
+        if spans and not idle and not scheduled:
             attended.add(thread_id)
-        (excluded if status in EXCLUDED_STATUSES else active[thread_id]).extend(spans)
+        (excluded if idle else active[thread_id]).extend(spans)
 
     within = (utc(window[1]), utc(window[0]))
     for run_id, thread_id, status, completed, payload in db.execute(

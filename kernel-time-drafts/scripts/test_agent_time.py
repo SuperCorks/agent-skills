@@ -85,11 +85,18 @@ class CollectRuns(unittest.TestCase):
         self.assertEqual(result["threads"]["native"]["parent"], "root")
         self.assertNotIn("stopped", result["threads"])
 
-    def test_cancelled_and_never_started_runs_are_left_out(self):
+    def test_cancelled_runs_without_activity_and_never_started_runs_are_left_out(self):
         result = self.collect([("root", "cancelled", t("12:00"), t("12:10"), t("12:00")),
                                ("child", "completed", t("12:00"), t("12:10"), None)])
         self.assertEqual(result["threads"], {})
         self.assertEqual(result["excludedMinutes"], 10)
+
+    def test_a_run_cut_off_by_a_restart_counts_until_it_stopped(self):
+        # T3 marks runs in progress as cancelled when it restarts.
+        result = self.collect([("root", "cancelled", t("12:00"), t("14:00"), t("12:00"))],
+                              [("r0", "root", t("12:10"), None), ("r0", "root", t("12:20"), None)])
+        self.assertEqual(self.total(result, "root"), 35)
+        self.assertEqual(result["excludedMinutes"], 0)
 
     def test_interrupted_and_failed_runs_count(self):
         result = self.collect([("root", "interrupted", t("12:00"), t("12:10"), t("12:00")),
