@@ -58,8 +58,9 @@ to new drafts: don't recalculate an existing draft unless the user asks.
   however many agents were running. Separate workstreams each count in full.
 - A child linked to its own task, or whose title starts with a task key, takes the minutes it runs.
   Other minutes are split evenly between the tasks sharing the thread.
-- Cancelled and never-started runs are left out. Interrupted and failed runs count until they
-  stopped. A silence over 15 minutes inside a run counts as 15.
+- Runs that never started, or were cancelled with no activity, are left out. Interrupted, failed
+  and cancelled runs count until they stopped: T3 marks runs cut off by a restart as cancelled. A
+  silence over 15 minutes inside a run counts as 15.
 - Runs during time already recorded or drafted on a task the thread was covering are left out, and
   never move to another task. A task with recorded time that day gets a top-up rounded to the next
   minute, or nothing under 5 minutes.

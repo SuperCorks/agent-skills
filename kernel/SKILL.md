@@ -64,6 +64,10 @@ put a UUID after `/t/` or generate a `/tasks?panel=task&id=...` link.
 Short links require sign-in and open the task's Details panel. Former keys keep working after
 portfolio reassignment. Continue using the task's UUID `id` in API paths and request bodies.
 
+## HTML report previews
+
+Before uploading a report or a revision, put `<title>` and `<meta name="description" content="…">` in the first 64 KiB of the exported HTML, before inline styles and fonts. Use the public opening summary as the subtitle. The HTML Report Builder generates it from the hero or cover’s `.lede` unless the author supplies a description. See [publishing](references/publishing.md).
+
 ## Workflow references
 
 For ordinary task lookups, use `GET /tasks/{taskId}` with the UUID. For other operations,
