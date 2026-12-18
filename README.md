@@ -52,6 +52,7 @@ The [Skillland validator](https://github.com/skillland-io/skill-validator) runs 
 | [browser-skill](browser-skill) | Drive the logged-in Chromium browser through the BrowserSkill `bsk` CLI or MCP server (vendored from bsk; see its UPSTREAM.md) |
 | [bug-diagnosis](bug-diagnosis) | Diagnose bugs, flaky failures, and performance regressions to an evidence-backed cause without implicitly implementing a fix |
 | [candidate-bakeoff](candidate-bakeoff) | Give N candidates (including Claude vs Codex) one brief, judge them against a hidden rubric, and graft the best parts onto one base; blind-test skill or prompt variants |
+| [catch-me-up](catch-me-up) | Get back into an old agent thread: read its Kernel task or Track and everything since, then say where it stands and the one next step, without changing anything (adapted from tstack; see its UPSTREAM.md) |
 | [change-explainer](change-explainer) | Create evidence-grounded HTML walkthroughs that teach how a bounded code change works |
 | [change-impact-audit](change-impact-audit) | Audit a code change's blast radius and test the assumptions that keep it safe |
 | [chrome-extensions](chrome-extensions) | Build Manifest V3 Chrome extensions and prepare Chrome Web Store listings (vendored from Google Chrome; see its UPSTREAM.md) |

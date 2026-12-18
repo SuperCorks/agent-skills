@@ -1,0 +1,4 @@
+interface:
+  display_name: "Catch Me Up"
+  short_description: "Say where an old thread stands and what to do next"
+  default_prompt: "Use $catch-me-up to tell me where this thread stands and what to do next."
