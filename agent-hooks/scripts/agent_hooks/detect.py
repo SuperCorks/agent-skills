@@ -8,7 +8,7 @@ import shlex
 from .hosts import require
 from .intent import Block, Evidence
 from .python_source import executable_source
-from .shell import LITERAL_DOLLAR, SEPARATORS, assignment, expand, path_for, tokenize
+from .shell import LITERAL_DOLLAR, SEPARATORS, assignment, drive_evidence, expand, path_for, tokenize
 
 
 # These are detectors, never proof of authorization.
@@ -183,13 +183,15 @@ def inspect_command(command, cwd, scan):
     root = Path(cwd).expanduser()
     try:
         tokens, docs = tokenize(command)
+        evidence = drive_evidence(command)
+        projected = tokens if evidence == command else tokenize(evidence)[0]
     except ValueError:
         reject_send(command, "command")
         scan.observe(command)
         scan.incomplete = True
         inspect_visible_imports(command, root, scan)
         return
-    visible, words = shell_evidence(command, tokens, docs)
+    visible, words = shell_evidence(evidence, projected, docs)
     reject_send(visible, "command")
     scan.observe(visible)
     variables = {}
@@ -210,11 +212,11 @@ def inspect_command(command, cwd, scan):
             start = i + 1
     if scan.incomplete and ">" in command:
         inspect_visible_imports(command, Path(cwd), scan)
-    if scan.incomplete and words is not tokens:
+    if scan.incomplete and words is not projected:
         # An unresolved path or an earlier parse failure can prevent a
         # deferred Python body from reaching inspect_python.
-        reject_send(command, "command")
-        scan.observe(command)
+        reject_send(evidence, "command")
+        scan.observe(evidence)
 
 
 def inspect_visible_imports(command, root, scan):

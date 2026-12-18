@@ -33,6 +33,7 @@ The next human message must independently authorize that exact send. For this sy
 | Proposed action | Behavior |
 | --- | --- |
 | Gmail reads, draft creation and updates, literal helper `--draft` or `--dry-run` | Abstain. Normal permissions apply. |
+| `gws drive permissions create --params` with quoted JSON containing `"sendNotificationEmail": false` | Ignore only that field during shell scanning. The rest of the command still goes through the guard. |
 | “Looks good” or “let’s send the Google Docs with public sharing” after a revision | Deny sending. |
 | Direct `mcp__codex_apps__gmail_send_email`, `mcp__gmail__send_email`, `mcp_gmail_send_email` or `gmail_send_email` | Eligible only with the exact inline schema below and full evidence. |
 | Single literal `gws gmail +send`, optionally prefixed with `gswitch run <profile> --` | Eligible with explicit `--from`, `--to`, `--subject`, `--body`, optional `--cc`, `--bcc`, `-a` or `--attach`. Use plain POSIX literals. |
