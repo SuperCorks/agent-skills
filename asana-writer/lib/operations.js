@@ -168,14 +168,21 @@ async function updateSection(context, { sectionGid, name }) {
   return mutation(context, 'update-section', { before, requested, changed: ['name'], result });
 }
 
-async function moveSection(context, { projectGid, sectionGid, position }) {
+async function moveSection(context, { projectGid, sectionGid, beforeGid, afterGid }) {
+  const anchorGid = beforeGid || afterGid;
   const before = await getSection(context.client, sectionGid);
   await getProject(context.client, projectGid);
-  const requested = { project: projectGid, data: { section: sectionGid, ...position } };
+  const data = { section: sectionGid, ...(beforeGid ? { before_section: beforeGid } : { after_section: afterGid }) };
+  const requested = { project: projectGid, data };
   if (context.dryRun) return mutation(context, 'move-section', { before, requested, changed: ['position'], result: before });
-  await write('move-section', () => context.client.sections.insertSectionForProject(projectGid, {
-    body: { data: { section: sectionGid, ...position } },
-  }));
+  await write('move-section', () => context.client.sections.insertSectionForProject(projectGid, { body: { data } }));
+  // Asana ignores fields it doesn't know and still answers 200, so confirm the move landed.
+  const order = (await read('list-sections', () => collection(context.client.sections.getSectionsForProject(projectGid, {
+    opt_fields: 'gid', limit: 100,
+  })))).map((section) => section.gid);
+  if (order.indexOf(sectionGid) !== order.indexOf(anchorGid) + (beforeGid ? -1 : 1)) {
+    throw new SkillError('ASANA_MOVE_NOT_APPLIED', `Asana accepted the request, but section ${sectionGid} is not next to ${anchorGid}`);
+  }
   const result = await getSection(context.client, sectionGid);
   return mutation(context, 'move-section', { before, requested, changed: ['position'], result });
 }

@@ -162,7 +162,8 @@ async function execute(command, argv = process.argv.slice(2), dependencies = {})
       ensureOptions(args, [...WRITE_COMMON, 'project', 'section', 'before', 'after']);
       if (Boolean(args.before) === Boolean(args.after)) invalid('Pass exactly one of --before or --after');
       return operations.moveSection(context, {
-        projectGid: gid(args.project, '--project'), sectionGid: gid(args.section, '--section'), position: choosePosition(args),
+        projectGid: gid(args.project, '--project'), sectionGid: gid(args.section, '--section'),
+        beforeGid: args.before && gid(args.before, '--before'), afterGid: args.after && gid(args.after, '--after'),
       });
     }
     case 'create-task': {

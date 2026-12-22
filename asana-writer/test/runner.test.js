@@ -93,6 +93,32 @@ describe('command execution', () => {
     assert.equal(result.result.gid, '101');
   });
 
+  for (const [flag, field, order] of [['--after', 'after_section', ['301', '300']], ['--before', 'before_section', ['300', '301']]]) {
+    it(`moves a section with ${flag} using Asana's ${field} field`, async () => {
+      const calls = [];
+      const sections = {
+        ...baseClient().sections,
+        insertSectionForProject: (project, options) => { calls.push([project, options]); return resource({}); },
+        getSectionsForProject: () => list(order.map((gid) => ({ gid }))),
+      };
+      await execute('move-section', ['--project', '200', '--section', '300', flag, '301', '--account', 'work'], {
+        env: ENV, client: baseClient({ sections }), asana: {},
+      });
+      assert.deepEqual(calls, [['200', { body: { data: { section: '300', [field]: '301' } } }]]);
+    });
+  }
+
+  it('fails when Asana accepts a section move but leaves the order alone', async () => {
+    const sections = {
+      ...baseClient().sections,
+      insertSectionForProject: () => resource({}),
+      getSectionsForProject: () => list([{ gid: '301' }, { gid: '302' }, { gid: '300' }]),
+    };
+    await assert.rejects(execute('move-section', ['--project', '200', '--section', '300', '--after', '301', '--account', 'work'], {
+      env: ENV, client: baseClient({ sections }), asana: {},
+    }), { code: 'ASANA_MOVE_NOT_APPLIED' });
+  });
+
   it('sends only changed task fields and skips equal fields', async () => {
     let updateBody;
     let reads = 0;
