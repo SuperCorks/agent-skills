@@ -1,13 +1,13 @@
 ---
 name: shopify-app-store-submission
-description: Get a public Shopify app through Shopify App Store review on the first or second try. Covers choosing public vs custom distribution, building so a reviewer can test alone on a throwaway store, proving it the way the reviewer will, clearing the listing and automated checks, recording the screencast, and handling a paused review. Use when building, submitting, resubmitting, or fixing a Shopify app for the App Store (including unlisted or limited-visibility apps), when a review is paused or rejected (for example under requirement 2.1.1), when "Submit for review" or "Submit fixes" is disabled, or before choosing a Shopify app's distribution; not for theme work, store admin tasks, or private custom apps that never go to review.
+description: Get a public Shopify app through Shopify App Store review on the first or second try. Covers choosing public vs custom distribution, building so a reviewer can test alone on a throwaway store, designing admin editors with Shopify's save bar and a live preview, proving it the way the reviewer will, clearing the listing and automated checks, recording the screencast, and handling a paused review. Use when building, designing, submitting, resubmitting, or fixing a Shopify app for the App Store (including unlisted or limited-visibility apps), when a review is paused or rejected (for example under requirement 2.1.1), when "Submit for review" or "Submit fixes" is disabled, or before choosing a Shopify app's distribution; not for theme work, store admin tasks, or private custom apps that never go to review.
 ---
 
 # Shopify App Store Submission
 
 A Shopify reviewer installs the app on a temporary development store, follows the testing instructions word for word, and pauses the review the moment something doesn't work without help. Each review round takes Shopify one to two weeks, and the reason for a pause arrives only by email. Most of the time lost getting an app approved is on the developer's side: things the reviewer couldn't do, unread pause emails, and fixes left waiting. This skill front-loads those checks.
 
-The rules below come from taking two apps through review in Aug–Oct 2026 (see [field notes](references/field-notes.md)). A requirement number means the rule is on Shopify's [App Store requirements](https://shopify.dev/docs/apps/launch/shopify-app-store/app-store-requirements) page (checked December 2026). Everything marked *observed* came from the Partner Dashboard, Shopify's error messages, or reviewer emails, and isn't written down in the docs. Shopify changes both often: re-check a rule before relying on it, and when the page and this skill disagree, the page wins.
+The rules below come from taking two apps through review in Aug–Oct 2026, and from fixing a third app's editor in December 2026 (see [field notes](references/field-notes.md)). A requirement number means the rule is on Shopify's [App Store requirements](https://shopify.dev/docs/apps/launch/shopify-app-store/app-store-requirements) page (checked December 2026). Everything marked *observed* came from the Partner Dashboard, Shopify admin, Shopify's error messages, or reviewer emails, and isn't written down in the docs. Shopify changes both often: re-check a rule before relying on it, and when the page and this skill disagree, the page wins.
 
 ## 1. Choose the distribution before building
 
@@ -27,6 +27,21 @@ The rules below come from taking two apps through review in Aug–Oct 2026 (see 
 - **Production-grade auth.** Public apps must use expiring offline access tokens (3.1.2). *Observed:* a dev app still accepted non-expiring tokens while the production app rejected them with a 403, so test on the production app.
 - **Mandatory compliance webhooks** (5.2.4: `customers/data_request`, `customers/redact`, `shop/redact`) with HMAC verification. Request the narrowest scopes. Protected customer data needs its own request, and adding scopes or protected data later can trigger another review.
 
+### Design the pages merchants edit
+
+Merchants expect an editor inside Shopify admin to save and preview the way Shopify's own pages do. The numbers here are [Built for Shopify](https://shopify.dev/docs/apps/launch/built-for-shopify/requirements) requirements (checked December 2026). The App Store requirements don't ask for a save bar or a live preview, but build both from the start: a reviewer has to find Save without help too.
+
+- **Save with Shopify's save bar, not your own button** (4.1.5). A Save button at the bottom of a long form gets missed. The bar appears with the first unsaved change, and the merchant has to save or discard before leaving. Use it on every page that edits something, and remove the page's own Save button.
+- **Pick one [save bar API](https://shopify.dev/docs/api/app-home/latest/apis/user-interface-and-interactions/save-bar-api) per form.**
+  - `data-save-bar` on the `<form>` suits plain fields. It ignores values your code sets.
+  - `<ui-save-bar>` with `show()` and `hide()` suits editors with presets, reset buttons, or choices that aren't form fields. After every change, including changes made by code, compare the form with the last saved values: show the bar if they differ, hide it if they match.
+- **Never lose an edit.** Discard restores the form and the preview. A failed save keeps the bar and the edits, and shows an error that stays on screen, next to the field when it's about one field (4.2.4). Keep the bar up while a save is running, and keep anything typed during it as unsaved.
+- **Plan navigation around the bar.**
+  - Links are held while it's up (*observed:* including links that only switch something on the page), so make in-page switches buttons.
+  - Before your code navigates, wait for `shopify.saveBar.leaveConfirmation()`. If the navigation ends the edit, such as after a delete, wait for `hide()` instead.
+- **Preview unsaved changes as they're made** (4.2.6), beside the controls on desktop. A preview that only shows the last save looks broken. Cover everything that changes the look (copy, layout, which variants are offered), and say on the page what still uses the saved version.
+- **Keep drafts out of the live version.** If the preview is an iframe that takes drafts through `postMessage`, listen only on the preview page, and check both `event.origin` and `event.source`. Have the preview announce when it's ready, then send the current draft, or edits made while it loads are missed. What shoppers see should have no code that accepts a draft.
+
 ## 3. Prove it the way the reviewer will
 
 Run this on a fresh development store with the production app version, before the first submission and after every fix:
@@ -34,10 +49,17 @@ Run this on a fresh development store with the production app version, before th
 1. Install from the listing or install link, as a stranger would.
 2. Follow your testing instructions literally, using only what the instructions provide. If a step needs knowledge that isn't in the instructions, the instructions or the app are wrong.
 3. Check every claim the listing and the instructions make, end to end, including combinations (for example, two discounts that are supposed to stack). Don't defer a known bug in a path the listing promises.
-4. Confirm the released app version contains the fix. `shopify app deploy` releases extensions separately from your own server deploy, so check the active version in the Partner Dashboard.
-5. Uninstall, and check that data is cleared and the uninstall webhook fired.
+4. On each page that edits something, inside Shopify admin:
+   - Change a field. The preview follows and the save bar appears.
+   - Try to leave through an in-app link, Shopify's menu, and the browser's Back button. The edit survives each one.
+   - Discard, and check that the form and the preview both go back.
+   - Make a save fail, and check that the edit is still there.
+   - Save, and check that the live version shows the change.
+   - Repeat at phone width, where the bar looks different (*observed:* ✕ and ✓ instead of Discard and Save).
+5. Confirm the released app version contains the fix. `shopify app deploy` releases extensions separately from your own server deploy, so check the active version in the Partner Dashboard.
+6. Uninstall, and check that data is cleared and the uninstall webhook fired.
 
-Record what you ran, on which store, and the results. That record becomes the testing instructions and the screencast script.
+Record what you ran, on which store, and the results. That record becomes the testing instructions and the screencast script. If a later change moves a control they mention, such as Save, update both.
 
 ## 4. Clear the submission checklist
 
