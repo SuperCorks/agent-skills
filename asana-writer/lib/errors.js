@@ -14,6 +14,7 @@ const DEFINITIONS = {
   ASANA_DUPLICATE_FOUND: ['An exact-name duplicate already exists', 'Use the existing resource or pass --allow-duplicate intentionally'],
   ASANA_RATE_LIMITED: ['Asana rate-limited the request', 'Wait for the reported retry interval, then re-read before retrying a write'],
   ASANA_WRITE_UNCERTAIN: ['The Asana write may have succeeded but its response was uncertain', 'Re-read the destination before attempting the write again'],
+  ASANA_MOVE_NOT_APPLIED: ['The move did not take effect', 'List the project sections and check their order before retrying'],
   ASANA_API_ERROR: ['Asana returned an API error', 'Inspect the details and verify the request against the Asana API documentation'],
 };
 
