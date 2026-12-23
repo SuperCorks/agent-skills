@@ -6,7 +6,9 @@ When you run `pre-pr-review`, these reviewers replace its two reviewers on the s
 - **Fable:** Claude Fable 5.2 (`claude-fable-5-2`) at `xhigh` effort. Pass 1.
 - **Neon:** Gemini 4 Neon (`gemini-4-neon`) at `xhigh` thought level. Pass 1, only when the diff touches authentication, deletion, payments or pricing, migrations, personal data, or bulk data writes (a high-risk diff).
 
-Each reviewer reads both lens files (correctness and quality) and tags each finding with its lens. Findings raised by two or more reviewers rank highest. Their prompts follow `pre-pr-review`, including "read-only, do not edit files" and its rule against spending the review on nits.
+Use the workflow split in `pre-pr-review` step 2. Give Astra the main changed journey and Fable the highest-risk adjacent workflow outside Astra's assignment. Give Neon another high-risk path or an independent check of a critical outcome. Each reviewer still reads both lens files (correctness and quality), tags each finding with its lens and follows the read-only and nit rules.
+
+On later passes, divide the fix among the reviewers selected for that pass. If only Astra runs, give it both the fix and the affected consumer. When a pass closes, cover missing paths yourself under `pre-pr-review` step 4, including any assigned to a skipped or late reviewer.
 
 **Passes:**
 

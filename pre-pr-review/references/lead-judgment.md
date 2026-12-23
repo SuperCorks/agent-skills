@@ -5,7 +5,7 @@ You are the lead reviewer, not an aggregator. Reviewers saw a diff and an intent
 ## Merge
 
 - Dedupe: reviewers describe one issue in different words. Merge them and record every source (lens, model, PR thread).
-- Consensus: a finding raised independently by two or more reviewers is the strongest signal. Still read lone findings.
+- Rank findings by impact and evidence. Independent agreement adds confidence. Expect a defect on a separately assigned path to have just one reporter.
 - Disagreement: when reviewers contradict each other, decide from the code and note the split.
 
 ## Filters
@@ -14,7 +14,7 @@ You are the lead reviewer, not an aggregator. Reviewers saw a diff and an intent
 - **Hypothetical vs actual.** "What if this is null?" counts only if a real caller can pass null. Trace the call site and dismiss the finding if upstream validation or the type system rules it out.
 - **Premature abstraction.** A suggested helper, interface, or layer must serve a second real use or remove concrete duplication or coupling. Otherwise simple inline code wins.
 - **"I would have done it differently."** The most common false positive. A preferred alternative is not a finding unless the reviewer shows a concrete problem with the current approach. Dismiss it and say why.
-- **Missing context.** Dismiss findings on code the change did not touch, on patterns consistent with the rest of the codebase, or that conflict with constraints the reviewer could not know.
+- **Missing context.** Dismiss unrelated pre-existing problems and account for local conventions and constraints. When a changed line breaks an unchanged consumer, cite the changed line and the failing consumer.
 
 ## When reviewers are right
 

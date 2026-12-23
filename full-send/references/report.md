@@ -6,7 +6,7 @@
 - Proposed optional steps outside the grant, if any.
 - For a native app or UI shipped to more than one client, each shipped platform as verified or not verified.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
-- The reviews: `pre-pr-review` passes and verdict, or why you skipped it, the instance each reviewer ran on, reviewers skipped and why, findings left as follow-ups, and bot findings fixed or dismissed with reasons.
+- Include the `pre-pr-review` passes and verdict or the reason for skipping review. Name each reviewer's instance and path traced, any gaps, skipped reviewers and reasons, follow-up findings, and bot findings fixed or dismissed with reasons.
 - Each decision you made for the user.
 - Kernel actions you took, and the ones you are proposing.
 - Follow-ups you declined to fold into this PR.
