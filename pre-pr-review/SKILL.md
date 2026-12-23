@@ -60,7 +60,9 @@ Not for a single verdict (`pr-review-guidelines`), existing PR comments (`addres
 
 ## Divide the workflows
 
-Before each pass, use the current diff, its callers and any confirmed plan scenarios to pick concrete paths. Give the correctness reviewer the main changed journey. Give the quality reviewer the highest-risk consumer or follow-up action outside that journey. For example, one traces saving a draft with an empty field. The other reopens that draft on mobile and checks whether the field stays empty.
+Before each pass, use the current diff, its callers and any confirmed plan scenarios to pick concrete paths. When the change allows a new input or state, read the first line where each candidate caller uses the value. Compare that use with the caller's expected behavior on the new input to decide which paths need a full trace.
+
+Give the correctness reviewer the main changed journey. Give the quality reviewer the highest-risk consumer or follow-up action outside that journey. For example, one traces saving a draft with an empty field. The other reopens that draft on mobile and checks whether the field stays empty.
 
 Put all assignments in each brief, mark the recipient's own path and keep conclusions independent. Name the entry point, input or starting state and expected outcome. Shared files are fine. If there is only one workflow, split by a real failure, retry or alternate state. Allow deliberate overlap for a critical risk or when there is no meaningful split.
 
