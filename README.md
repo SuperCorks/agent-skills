@@ -105,7 +105,7 @@ The [Skillland validator](https://github.com/skillland-io/skill-validator) runs 
 | [posthog](posthog) | Analyze PostHog data and manage product tooling with multi-account support |
 | [pr-babysit](pr-babysit) | Drive a PR to merge-ready: conflicts, review threads, and CI failures fixed one at a time, without force-pushing or merging |
 | [pr-review-guidelines](pr-review-guidelines) | Code review rubric focused on correctness, maintainability, consistency, and evidence-backed gates |
-| [pre-pr-review](pre-pr-review) | Run parallel correctness and maintainability reviewers before a PR, merge their findings, apply accepted fixes, and loop with stop rules |
+| [pre-pr-review](pre-pr-review) | Review a diff with independent reviewers, prioritize regressions against requirements, apply accepted fixes and re-review |
 | [product-marketing](product-marketing) | Create or update the product marketing context doc (.agents/product-marketing.md) the marketing skills read first (vendored from Corey Haines; see its UPSTREAM.md) |
 | [programmatic-seo](programmatic-seo) | Plan and check templated SEO page sets ("X for Y", comparisons, directories) so each page is useful, not thin (vendored from Corey Haines; see its UPSTREAM.md) |
 | [project-verification-bootstrap](project-verification-bootstrap) | Create a project-local verification skill for launching and exercising real application paths with evidence and cleanup |

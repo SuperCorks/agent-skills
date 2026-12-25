@@ -38,7 +38,7 @@ In T3 Code, call `unwatch_pull_request` before the handoff or a question if you 
 - Prerequisites outside the grant that must happen before merging (for example a production environment variable the change reads), marked as required, and optional steps you could do, listed as proposals rather than a question.
 - Whether the PR is still open and unmerged, and any auto-merge or merge-queue change you made.
 - Your proof, the evidence on the PR, and the test methods you used under the testing permission.
-- Include the `pre-pr-review` passes and verdict or the reason for skipping review. Name each reviewer's instance and path traced, any gaps, skipped reviewers and reasons, follow-up findings, and bot findings fixed or dismissed with reasons.
+- Include the `pre-pr-review` passes and verdict or the reason for skipping review. Name each reviewer's instance and path traced or requirement identified. Include the first regression and why it came first when applicable, gaps, skipped reviewers and reasons, follow-up findings, and bot findings fixed or dismissed with reasons.
 - Each decision you made for the user, and the risks that remain.
 - Kernel actions you took, and the ones you are proposing.
 - Follow-ups you declined to fold into this PR.
