@@ -16,7 +16,7 @@ python3 "$WEB_COMPUTER_USE_SKILL/scripts/browser_lock.py" acquire \
 
 For a verified Brave plugin connection, use the same commands with `--browser brave --mode plugin` and its observed profile label, for example `--profile Work`. Chrome and Brave plugin leases reserve only their respective browser; hold separate leases when operating both. Profile labels do not partition access: Computer Use excludes plugin sessions across every profile of that browser. Comet and Safari plugin reservations are rejected.
 
-If browser choice is open and all these candidates are suitable:
+Use separate shared plugin acquisitions for background work. Only use the following desktop fallback example when the user has explicitly allowed taking focus and all candidates are suitable.
 
 ```sh
 python3 "$WEB_COMPUTER_USE_SKILL/scripts/browser_lock.py" acquire \
@@ -26,9 +26,9 @@ python3 "$WEB_COMPUTER_USE_SKILL/scripts/browser_lock.py" acquire \
 
 The primary candidate uses `--mode`; `--fallback` candidates always use Computer Use, even for Brave. In this example, a free Chrome plugin connection gets shared Chrome access; otherwise Comet, Brave, or Safari requires exclusive browser and desktop access. Read the returned browser/mode before touching any browser. Omit candidates that cannot satisfy the task, or release an unusable acquired candidate before trying remaining ones with the **same original deadline**. A fallback to another browser clears the original profile label.
 
-To prefer Brave's verified plugin connection during fallback, try suitable candidates in the skill's browser order using immediate `--wait 0` acquisitions, selecting `--browser brave --mode plugin` for that candidate. Pass one original `--until` deadline throughout, poll briefly after a complete unsuccessful pass, and report contention at that deadline. Do not first spend a full 600 seconds waiting for Chrome or desktop access. For an explicit browser/profile, omit all fallback attempts. Do not choose plugin mode for a flow requiring Keeper or user takeover.
+To prefer Brave's verified plugin connection during fallback, try suitable candidates in the skill's browser order using immediate `--wait 0` acquisitions, selecting `--browser brave --mode plugin` for that candidate. Pass one original `--until` deadline throughout, poll briefly after a complete unsuccessful pass, and report contention at that deadline. Do not first spend a full 600 seconds waiting for Chrome or desktop access. For an explicit browser/profile, omit all fallback attempts. BrowserSkill hands off in the same session after releasing the lease. Only authorized native control needs desktop access.
 
-For profile selection or authentication when already holding a Chrome or Brave plugin lease:
+For a user-authorized desktop step while holding a Chrome or Brave plugin lease:
 
 ```sh
 python3 "$WEB_COMPUTER_USE_SKILL/scripts/browser_lock.py" transition \
@@ -101,8 +101,8 @@ The following skill-level scenarios require reasoning/UI review, not assertions 
 | No explicit profile; project has a firm mapping | Follow that mapping and honor its browser constraints |
 | Context has no reliable account/profile evidence | Verify visible Default; do not infer from the repository name |
 | Default missing or two plausible visible names | Release, ask for a choice, and make no profile changes |
-| Plugin family resolves but profile is unverifiable | Reserve browser + desktop, verify/select via UI; remain on Computer Use if association is still unproven |
-| Auth page offers Keeper/passkey flow | Transition before interacting; use native Computer Use with Keeper, never plugin-backed tab APIs, and verify the resulting account |
+| Plugin family resolves but profile is unverifiable | Ask before using desktop focus, then verify via UI with exclusive browser and desktop access |
+| Auth page offers Keeper/passkey flow | Hand off in the current bsk session. Use native Keeper only with explicit desktop permission, then verify the account |
 | Keeper locked or user approval required | Prepare normal browser page, release immediately, request user takeover |
 | User resumes after other activity | Reacquire; inspect profile, account, page, and current controls before acting |
 | Explicit browser is busy | No fallback; stop at the original ten-minute deadline |
