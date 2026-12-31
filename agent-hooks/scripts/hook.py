@@ -5,25 +5,31 @@ import subprocess
 import sys
 
 
+# Tell the agent what to do next. It must be able to recover without the user
+# whenever the user has already approved the email.
 REASONS = {
     "input": "The host supplied incomplete or invalid hook input.",
     "worker": "The local check failed or returned an invalid result.",
-    "timeout": "The local check exceeded its deadline.",
-    "dry_run": "Dry-run mode blocks sends without using approval.",
-    "tool": "This send tool does not expose the complete final email.",
-    "command": "A command or code snippet contains a send operation that cannot be verified.",
-    "script": "A script or imported helper contains an email send that cannot be verified.",
-    "opaque": "A mail-related operation could not be inspected or lacks recent context.",
-    "intent": "Jev identified a likely send. This operation cannot be matched to an exact review.",
-    "intent_service": "Jev could not classify a possible mail operation. Check service availability.",
-    "draft": "The send lacks a complete supported message, sender, recipients or readable attachments.",
-    "context": "A recent review and human confirmation could not be verified in this session.",
-    "changed": "The email, attachments or conversation no longer match the review. Review again.",
-    "confirmation": "Explicit confirmation to send this version to every listed recipient is missing.",
-    "authorization_service": "Jev could not verify authorization. Check the API key, credits and availability.",
-    "authorization": "Jev did not confirm explicit send permission at the required confidence.",
-    "ledger": "The local single-use approval store is unavailable or unsafe.",
-    "replay": "This confirmation was already used. Review again before retrying.",
+    "timeout": "This sends an email, and checking it took too long. Try once more.",
+    "dry_run": "Dry-run mode blocks every recognized send.",
+    "delegated": "A subagent can't send email. Return the draft to the main thread.",
+    "unreadable": "This sends an email whose final text can't be read from the command. Use one command with the text "
+                  "written out: gws gmail +send, +reply or +reply-all with --body '...' or --body \"$(cat file)\". "
+                  "If the user already said to send it, that approval still counts.",
+    "context": "This sends an email, but the conversation can't be read to find the user's approval. Keep it as a draft.",
+    "confirmation": "The user's latest message doesn't say to send this email. Show the final version and ask. "
+                    "A plain \"send it\" is enough.",
+    "withdrawn": "The user just sent a message that stops this. Read it before doing anything else.",
+    "changed": "The user hasn't seen this exact subject, text or link. Show this version and ask again, "
+               "or send the version they approved.",
+    "superseded": "The user saw a newer version of this email. Send that version, or show this one and ask again.",
+    "recipients": "The user hasn't seen everyone this goes to. Show every To, Cc and Bcc address, or say it's a reply "
+                  "to all, and ask again.",
+    "left_out": "This reply can miss someone the user saw in Cc, because gws doesn't always keep the original list. Put "
+                "every Cc address in --cc. Repeating one that's already on the thread is fine. The approval still counts, so don't ask again.",
+    "attachments": "An attachment is missing, wasn't named to the user, or changed after they approved. "
+                   "Name each file and ask again.",
+    "sent": "This exact email already went out after this approval. Don't send it twice.",
 }
 
 
@@ -39,21 +45,23 @@ def denial(host, code="input"):
 
 
 def run(host, dry_run=False, deadline=4):
-    # The child reads stdin directly. Bound even stuck reads, DNS and slow HTTP bodies.
+    # The child reads stdin directly, so the deadline also covers stuck input. It
+    # prints "read" after parsing and "send" once it recognizes an email.
     try:
         result = subprocess.run(
             [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker", host,
              "offline" if dry_run else "live"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=deadline,
         )
-        if result.returncode == 0:
-            if result.stdout == b"pass\n":
+        steps = result.stdout.decode().split()
+        if result.returncode == 0 and steps:
+            if steps[-1] == "pass":
                 return {}
-            for code in REASONS:
-                if result.stdout == (code + "\n").encode():
-                    return denial(host, code)
-    except subprocess.TimeoutExpired:
-        return denial(host, "timeout")
+            if steps[-1] in REASONS:
+                return denial(host, steps[-1])
+    except subprocess.TimeoutExpired as expired:
+        # A slow check is only a reason to stop something that sends email.
+        return {} if (expired.stdout or b"").split() == [b"read"] else denial(host, "timeout")
     except Exception:
         pass
     return denial(host, "worker")
@@ -65,12 +73,13 @@ if __name__ == "__main__":
         from agent_hooks.policy import decide
         from agent_hooks.hosts import decode
 
-        raw = sys.stdin.buffer.read(2**20 + 1)
+        raw = sys.stdin.buffer.read(2**25 + 1)
         try:
-            event = decode(raw) if len(raw) <= 2**20 else None
+            event = decode(raw) if len(raw) <= 2**25 else None
         except ValueError:
             event = None
-        code = decide(sys.argv[2], event, offline=sys.argv[3] != "live")
+        print("read", flush=True)
+        code = decide(sys.argv[2], event, offline=sys.argv[3] != "live", found=lambda: print("send", flush=True))
         print("pass" if code is None else code)
     else:
         host = sys.argv[1] if len(sys.argv) > 1 else ""

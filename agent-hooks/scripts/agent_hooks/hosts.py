@@ -1,10 +1,10 @@
-"""Host wire formats and conservative readers for local JSONL transcripts."""
+"""Host wire formats and readers for local JSONL transcripts."""
 from dataclasses import dataclass
 from datetime import datetime
 import json
 from pathlib import Path
+import re
 import stat
-import time
 
 
 def require(condition):
@@ -30,6 +30,12 @@ class Call:
     event: dict
 
 
+def call_args(name, args):
+    if isinstance(args, str):
+        args = {"code": args} if name in ("exec", "functions.exec", "apply_patch") else decode(args)
+    return args
+
+
 def adapt(host, event):
     if host == "antigravity":
         require(event["hookEventName"] == "PreToolUse")
@@ -43,296 +49,204 @@ def adapt(host, event):
                 args = decode(args)
     else:
         require(host in ("codex", "claude") and event["hook_event_name"] == "PreToolUse")
-        name, args = event["tool_name"], event["tool_input"]
-        if isinstance(args, str) and name not in ("exec", "functions.exec", "apply_patch"):
-            args = decode(args)
-        elif isinstance(args, str):
-            args = {"code": args}
+        name = event["tool_name"]
+        args = call_args(name, event["tool_input"])
     require(isinstance(name, str) and name.strip() and isinstance(args, dict))
     return Call(host, name, args, event.get("cwd", ""), event)
 
 
 @dataclass(frozen=True)
-class Message:
+class Said:
+    """Text visible to the user. `question` is what a user's answer replied to."""
     role: str
     text: str
-    identity: str
-    timestamp: float
+    time: float
+    question: str = ""
 
 
 @dataclass(frozen=True)
-class PromptEcho:
-    text: str
+class Ran:
+    """A tool call that finished without an error."""
+    call: Call
 
 
-def message(role, text, identity, row):
-    require(role in ("user", "assistant"))
-    require(isinstance(text, str) and text and isinstance(identity, str) and identity)
-    stamp = datetime.fromisoformat(row["timestamp"])
-    require(stamp.tzinfo is not None)
-    return Message(role, text, identity, stamp.timestamp())
+# Agents, schedulers and hosts also write into the user's side of a conversation.
+NOT_HUMAN = ("[T3 Code:", "<task-notification>", "<system-reminder>", "<local-command", "[Request interrupted")
 
 
-def codex(row, event):
-    kind = row["type"]
-    if kind == "event_msg":
-        require(row["payload"]["type"] in {"token_count", "item_completed", "task_started",
-                                           "task_complete", "thread_settings_applied"})
-        if row["payload"]["type"] == "item_completed":
-            item = row["payload"]["item"]
-            if item["type"] == "UserMessage":
-                require(row["payload"]["turn_id"] == event["turn_id"])
-                part, = item["content"]
-                return PromptEcho(part["text"])
-            require(item["type"] == "Reasoning")
-        return
-    if kind in ("turn_context", "token_usage_record", "world_state", "configuration_update"):
-        return
-    require(kind == "response_item")
-    item = row["payload"]
-    if item["type"] in ("function_call", "custom_tool_call"):
-        require(item["call_id"] and item["call_id"] == event["tool_use_id"])
-        return
-    if item["type"] == "reasoning":
-        return
-    require(item["type"] == "message")
-    role = item["role"]
-    if role == "developer":
-        return
-    part, = item["content"]
-    if role == "user":
-        meta = item["internal_chat_message_metadata_passthrough"]
-        require(meta["content_item_kinds"] == ["user.text"])
-        require(meta["content_item_metadata"][0]["provenance"]["type"] == "user")
-        require(meta["turn_id"] and meta["turn_id"] == event["turn_id"])
-        require(part["type"] == "input_text")
-    else:
-        require(item.get("phase") == "final_answer" and part["type"] == "output_text")
-    return message(role, part["text"], item["id"], row)
+def when(stamp):
+    time = datetime.fromisoformat(stamp)
+    require(time.tzinfo is not None)
+    return time.timestamp()
 
 
-def t3_prompt(row, event, content):
-    # T3 forwards both human prompts and agent messages through the SDK.
-    # Never strip a forwarding header to recover an apparent confirmation.
-    prompt = event.get("prompt_id")
-    return (
-        "origin" not in row
-        and row.get("entrypoint") == "t3-code"
-        and row.get("rowSource") == "local"
-        and row.get("promptSource") == row.get("turnOrigin") == "sdk"
-        and row.get("userType") == "external"
-        and row.get("isSidechain") is False
-        and isinstance(prompt, str) and bool(prompt)
-        and row.get("promptId") == row.get("turnPromptId") == prompt
-        and isinstance(content, str)
-        and not content.lstrip().startswith("[T3 Code:")
-    )
+def plain(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(p["text"] for p in content if isinstance(p, dict) and isinstance(p.get("text"), str)
+                     and p.get("type") in ("text", "input_text", "output_text"))
 
 
-def claude(row, event, after_confirmation=False):
-    if row["type"] == "last-prompt":
-        require(row["sessionId"] == event["session_id"])
-        return PromptEcho(row["lastPrompt"])
-    if row["type"] in ("ai-title", "file-history-snapshot", "mode"):
-        return
-    require(row["sessionId"] == event["session_id"] and not row.get("isSidechain"))
-    if row["type"] in ("api-request", "api-request-route", "tools-used", "atis-latch", "cost-state"):
-        return
-    if row["type"] in ("data-flow-records", "data-flow-incomplete", "derived-from",
-                       "custom-title", "session-owner", "agent-name", "pr-link"):
-        return
-    if row["type"] == "system" and row.get("subtype") == "stop_hook_summary":
-        return
-    if row["type"] == "attachment" and row["attachment"]["type"] in ("prompt_snapshot", "hook_success"):
-        return
-    if row["type"] == "queue-operation":
-        # Reading backwards, never skip a pending prompt newer than the confirmation.
-        require(after_confirmation and row["operation"] in ("enqueue", "dequeue"))
-        return
-    role = row["type"]
-    require(row["message"]["role"] == role and not row.get("isMeta"))
-    content = row["message"]["content"]
-    if role == "user":
-        require(not row.get("isCompactSummary") and not row.get("isVisibleInTranscriptOnly"))
-        require("toolUseResult" not in row and "sourceToolAssistantUUID" not in row)
-        if isinstance(content, list):
-            part, = content
-            require(part["type"] == "text")
-            content = part["text"]
-        require(row.get("origin", {}).get("kind") == "human" or t3_prompt(row, event, content))
-        if event.get("prompt_id"):
-            require(row["promptId"] == event["prompt_id"])
-    else:
-        part, = content
-        if part["type"] == "tool_use":
-            require(part["id"] and part["id"] == event["tool_use_id"])
-            return
-        if part["type"] == "thinking":
-            return
-        require(part["type"] == "text")
-        content = part["text"]
-    return message(role, content, row["uuid"], row)
+def shown_by_tool(name, args):
+    """Messages and questions an agent shows through a tool instead of its reply."""
+    if name.endswith("send_to_user") and isinstance(args.get("message"), str):
+        return args["message"]
+    if name == "AskUserQuestion":
+        return "\n".join(
+            "\n".join([q.get("question", ""), *(f"{o.get('label', '')}\n{o.get('description', '')}\n{o.get('preview', '')}"
+                                                for o in q.get("options", []))])
+            for q in args.get("questions", []))
+    return ""
 
 
-def antigravity(lines, event):
-    # CLI 1.5.30 writes the current tool request before running PreToolUse.
-    # Full records preserve typed arguments and the host's explicit user source.
-    rows = (decode(line) for line in reversed(lines))
-    step = event["stepIdx"]
-
-    def previous():
-        nonlocal step
-        row = next(rows)
-        step -= 1
-        require(row["step_index"] == step and step >= 0 and row["status"] == "DONE")
-        return row
-
-    proposal = previous()
-    require(proposal["type"] == "PLANNER_RESPONSE" and proposal["source"] == "MODEL")
-    tool, = proposal["tool_calls"]
-    require(tool["name"] == event["toolCall"]["name"] and tool["args"] == event["toolCall"]["args"])
-    require(not proposal.get("content"))
-    prompt = previous()
-    while prompt["type"] == "SYSTEM_MESSAGE" and prompt["source"] == "SYSTEM":
-        prompt = previous()
-    require(prompt["type"] == "USER_INPUT" and prompt["source"] == "USER_EXPLICIT")
-    text = event["lastUserInput"]
-    start = f"<USER_REQUEST>\n{text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n"
-    require(prompt["content"].startswith(start) and prompt["content"].endswith("\n</ADDITIONAL_METADATA>"))
-    require(prompt["content"].count("<USER_REQUEST>") == 1)
-    review = previous()
-    require(review["type"] == "PLANNER_RESPONSE" and review["source"] == "MODEL")
-    require(not review.get("tool_calls"))
-
-    def record(role, content, row):
-        identity = f"{event['conversationId']}/{row['step_index']}"
-        return message(role, content, identity, {"timestamp": row["created_at"]})
-
-    return record("user", text, prompt), record("assistant", review["content"], review)
-
-
-def conversation(lines, call):
-    messages = []
-    echo = None
-    for raw in reversed(lines):
-        row = decode(raw)
-        if call.host == "claude":
-            record = claude(row, call.event, after_confirmation=bool(messages))
-        else:
-            record = codex(row, call.event)
-        if isinstance(record, PromptEcho):
-            if messages and call.host == "claude":
-                # A prior turn's closing summary can precede the new user row.
-                continue
-            require(echo is None and not messages)
-            echo = record
-        elif record:
-            messages.append(record)
-            if len(messages) == 2:
-                break
-    human, review = messages
-    require(echo is None or human.text == echo.text)
-    return human, review
+def claude(rows, call):
+    items, calls, queue = [], {}, []
+    for row in rows:
+        kind = row.get("type")
+        if kind == "queue-operation":
+            # A message typed while the agent works waits here until it is delivered.
+            text = row.get("content")
+            if row.get("operation") == "enqueue" and isinstance(text, str):
+                queue.append((text, when(row["timestamp"])))
+            elif row.get("operation") == "dequeue" and queue:
+                queue.pop(0)
+            elif row.get("operation") == "remove":
+                queue = [q for q in queue if q[0] != text]
+            continue
+        if row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary"):
+            continue
+        if kind == "attachment":
+            queued = row.get("attachment", {})
+            if (queued.get("type") == "queued_command" and queued.get("commandMode") == "prompt"
+                    and queued.get("rowSource") == "local"):
+                items.append(Said("user", plain(queued["prompt"]), when(row["timestamp"])))
+            continue
+        if kind not in ("user", "assistant"):
+            continue
+        content, time = row["message"]["content"], when(row["timestamp"])
+        parts = [{"type": "text", "text": content}] if isinstance(content, str) else content
+        if kind == "assistant":
+            text = plain(parts)
+            if text:
+                items.append(Said("assistant", text, time))
+            for part in parts:
+                if part.get("type") == "tool_use":
+                    calls[part["id"]] = (part["name"], part["input"])
+                    shown = shown_by_tool(part["name"], part["input"])
+                    if shown:
+                        items.append(Said("assistant", shown, time))
+            continue
+        results = [p for p in parts if p.get("type") == "tool_result"]
+        for part in results:
+            name, args = calls.get(part.get("tool_use_id"), ("", {}))
+            answers = row.get("toolUseResult")
+            if name == "AskUserQuestion" and isinstance(answers, dict) and isinstance(answers.get("answers"), dict):
+                items.append([Said("user", str(a), time, q) for q, a in answers["answers"].items()])
+            elif name and not part.get("is_error"):
+                items.append(Ran(Call("claude", name, args, row.get("cwd") or call.cwd, {})))
+        if results or "toolUseResult" in row or "sourceToolAssistantUUID" in row:
+            continue
+        typed = row.get("origin", {}).get("kind") == "human" or (
+            # T3 passes on what the user typed through the SDK.
+            "origin" not in row and row.get("entrypoint") == "t3-code" and row.get("rowSource") == "local"
+            and row.get("promptSource") == "sdk" and row.get("userType") == "external")
+        if typed:
+            items.append(Said("user", plain(parts), time))
+    return items, queue
 
 
-def transcript_tail(call):
+FAILED = re.compile(r"Script failed|Script error|blocked by PreToolUse|exit(?:ed with)?[ _]code[\\\"':\s]*[1-9]", re.I)
+
+
+def codex(rows, call):
+    require(rows and rows[0].get("type") == "session_meta" and rows[0]["payload"]["id"] == call.event["session_id"])
+    items, calls = [], {}
+    for row in rows:
+        if row.get("type") != "response_item":
+            continue
+        item = row["payload"]
+        kind, time = item.get("type"), when(row["timestamp"])
+        if kind == "message" and item["role"] == "assistant":
+            items.append(Said("assistant", plain(item["content"]), time))
+        elif kind == "message" and item["role"] == "user":
+            meta = item.get("internal_chat_message_metadata_passthrough") or {}
+            typed = [part for part, label in zip(item["content"], meta.get("content_item_kinds", []))
+                     if label == "user.text"]
+            if typed:
+                items.append(Said("user", plain(typed), time))
+        elif kind in ("function_call", "custom_tool_call"):
+            name, args = item.get("name") or "", item.get("arguments") or item.get("input") or ""
+            try:
+                args = call_args(name, args)
+            except ValueError:
+                args = {}
+            calls[item.get("call_id")] = (name, args)
+            shown = shown_by_tool(name, args)
+            if not shown and "send_to_user" in str(args.get("code", "")):
+                shown = args["code"].replace("\\n", "\n").replace('\\"', '"').replace("\\'", "'")
+            if shown:
+                items.append(Said("assistant", shown, time))
+        elif kind in ("function_call_output", "custom_tool_call_output"):
+            name, args = calls.get(item.get("call_id"), ("", {}))
+            if name and not FAILED.search(json.dumps(item.get("output"))[:4000]):
+                items.append(Ran(Call("codex", name, args, call.cwd, {})))
+    return items, []
+
+
+def antigravity(rows, call):
+    items = []
+    for row in rows:
+        if row.get("status") != "DONE" or not row.get("created_at"):
+            continue
+        time = when(row["created_at"])
+        if row.get("type") == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
+            text, end, _ = row["content"].removeprefix("<USER_REQUEST>\n").partition("\n</USER_REQUEST>")
+            require(end)
+            items.append(Said("user", text, time))
+        elif row.get("type") == "PLANNER_RESPONSE" and row.get("source") == "MODEL" and row.get("content"):
+            items.append(Said("assistant", row["content"], time))
+    return items, []
+
+
+TAIL = 32 * 1024 * 1024
+
+
+def read_rows(path, first=False):
+    require(path.is_absolute() and stat.S_ISREG(path.lstat().st_mode))
+    with path.open("rb") as stream:
+        head = [json.loads(stream.readline(2**20))] if first else []
+        size = stream.seek(0, 2)
+        stream.seek(max(0, size - TAIL))
+        lines = stream.read().splitlines()
+    rows = []
+    for line in lines[1:] if size > TAIL else lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue  # The host may still be writing the last line.
+        if isinstance(row, dict):
+            rows.append(row)
+    return head + rows if size > TAIL else rows
+
+
+def history(call):
+    """The conversation, oldest first, and any typed messages not yet delivered.
+
+    A question card with several answers is a list of Said, one per question.
+    """
     event = call.event
     if call.host == "antigravity":
         session = event["conversationId"]
         require(session and session == event["rootConversationId"])
         path = Path(event["transcriptPath"]).expanduser()
         require(path.parts[-5:] == ("brain", session, ".system_generated", "logs", "transcript_full.jsonl"))
+        items, queue = antigravity(read_rows(path), call)
     else:
-        session = event["session_id"]
-        require(session and not event.get("agent_id"))
-        path = Path(event["transcript_path"]).expanduser()
-    require(path.is_absolute() and stat.S_ISREG(path.lstat().st_mode))
-    with path.open("rb") as stream:
-        if call.host == "codex":
-            first = decode(stream.readline(2**20))
-            require(first["type"] == "session_meta" and first["payload"]["id"] == session)
-        size = stream.seek(0, 2)
-        stream.seek(max(0, size - 2**20))
-        lines = stream.read(2**20 + 1).splitlines()
-    return lines[-100:]
+        rows = read_rows(Path(event["transcript_path"]).expanduser(), first=call.host == "codex")
+        items, queue = (claude if call.host == "claude" else codex)(rows, call)
 
+    def human(item):
+        return not (isinstance(item, Said) and item.role == "user" and (
+            not item.text.strip() or item.text.lstrip().startswith(NOT_HUMAN)))
 
-def intent_messages(call):
-    """Last three readable turns from either side of this conversation.
-
-    Used only for classification. Never relax the adjacency rules in recent().
-    """
-    event = call.event
-    messages = []
-    now = time.time()
-    for raw in reversed(transcript_tail(call)):
-        row = decode(raw)
-        role = row.get("type")
-        if call.host == "antigravity":
-            if row.get("status") != "DONE":
-                continue
-            if role == "USER_INPUT" and row.get("source") == "USER_EXPLICIT":
-                content = row["content"]
-                require(content.startswith("<USER_REQUEST>\n"))
-                text, end, _ = content.removeprefix("<USER_REQUEST>\n").partition("\n</USER_REQUEST>")
-                require(end)
-                role = "user"
-            elif role == "PLANNER_RESPONSE" and row.get("source") == "MODEL" and row.get("content"):
-                role, text = "assistant", row["content"]
-            else:
-                continue
-            stamp = row["created_at"]
-        elif call.host == "codex":
-            if role != "response_item" or row["payload"]["type"] != "message":
-                continue
-            item = row["payload"]
-            role = item["role"]
-            if role == "assistant":
-                text = " ".join(p["text"] for p in item["content"] if p["type"] == "output_text")
-            elif role == "user":
-                meta = item.get("internal_chat_message_metadata_passthrough", {})
-                if "user.text" not in meta.get("content_item_kinds", []):
-                    continue
-                text = " ".join(p["text"] for p in item["content"] if p["type"] == "input_text")
-            else:
-                continue
-            stamp = row["timestamp"]
-        else:
-            if role not in ("assistant", "user") or row.get("sessionId") != event["session_id"]:
-                continue
-            if (row.get("isSidechain") or row.get("isMeta") or row.get("isCompactSummary")
-                    or "toolUseResult" in row or "sourceToolAssistantUUID" in row):
-                continue
-            content = row["message"]["content"]
-            if isinstance(content, list):
-                if any(p["type"] == "tool_result" for p in content):
-                    continue
-                text = " ".join(p["text"] for p in content if p["type"] == "text")
-                if not text:
-                    continue
-            else:
-                text = content
-            stamp = row["timestamp"]
-        if not text or not isinstance(text, str):
-            continue
-        if text.lstrip().startswith("[T3 Code:"):
-            # Forwarded agent text can trigger classification, never authorization.
-            role = "assistant"
-        if not now - 600 <= datetime.fromisoformat(stamp).timestamp() <= now:
-            break
-        messages.append((role, text))
-        if len(messages) == 3:
-            break
-    return list(reversed(messages))
-
-
-def recent(call):
-    lines = transcript_tail(call)
-    if call.host == "antigravity":
-        human, review = antigravity(lines, call.event)
-    else:
-        human, review = conversation(lines, call)
-    require(human.role == "user" and review.role == "assistant")
-    now = time.time()
-    require(now - 600 <= review.timestamp < human.timestamp <= now)
-    return review, human
+    return list(filter(human, items)), [q for q in queue if not q[0].lstrip().startswith(NOT_HUMAN)]

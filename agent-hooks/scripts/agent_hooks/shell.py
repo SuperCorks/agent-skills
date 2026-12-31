@@ -1,42 +1,31 @@
-"""Small, non-executing subset of shell path expansion and here-documents."""
+"""Small, non-executing subset of shell parsing, expansion and here-documents."""
 from pathlib import Path
 import re
 import shlex
 
-from .hosts import decode, require
+from .hosts import require
 
 
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|([a-zA-Z_]\w*))")
 ASSIGNMENT = re.compile(r"([a-zA-Z_]\w*)=(.*)", re.S)
-SEPARATORS = {";", "&&", "||", "|", "&", "(", ")"}
+SEPARATOR = re.compile(r"[;&|()\n]+")
+# Private stand-ins for text the current shell would not expand.
 LITERAL_DOLLAR = "\x01"
 DOCUMENT = "\x02"
+TEXT = "\x03"
+LITERAL_TICK = "\x04"
+STAND_INS = LITERAL_DOLLAR + DOCUMENT + TEXT + LITERAL_TICK
 
-DRIVE_PARAMS = re.compile(
-    r"""(?<![\w.-])gws[ \t]+drive[ \t]+permissions[ \t]+create[ \t]+(?:\\\n[ \t]*)?"""
-    r"""--params(?:[ \t]+|=)(?P<arg>'[^']*'|"(?:[^"\\]|\\.)*")(?=$|[\s;&|<>])"""
-)
+ANSI = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"'}
+QUOTED = re.compile(r"""(?:(?<=\s)|^)\#[^\n]*|\$'((?:[^'\\]|\\.)*)'|'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.S | re.M)
+# "$(cat <<'EOF' ... EOF)" is how agents usually pass a multi-line body.
+CAT_DOCUMENT = re.compile(
+    r"""\$\(\s*cat\s*<<-?[ \t]*(['"]?)(\w+)\1[ \t]*\n(.*?)(?:(?<=\n)|\n)[ \t]*\2[ \t]*\n?\s*\)""", re.S)
+CAT_FILE = re.compile(r"""\$\((?:\s*cat\s+|\s*<\s*)(?:'([^'\n]+)'|"([^"\n]+)"|([^\s'"()]+))\s*\)""")
 
 
-def drive_evidence(command):
-    """Hide only a disabled notification key from both raw and token scans."""
-    key = "sendNotificationEmail"
-    if key not in command:
-        return command
-
-    def project(match):
-        try:
-            # Parse the quoted JSON without expanding file IDs or executing shell code.
-            raw, = shlex.split(match["arg"])
-            params = decode(raw)
-        except (ValueError, RecursionError):
-            return match[0]
-        if (isinstance(params, dict) and params.get(key) is False and raw.count(key) == 1
-                and re.search(r'"sendNotificationEmail"\s*:', raw)):
-            return match[0].replace(key, "disabled")
-        return match[0]
-
-    return DRIVE_PARAMS.sub(project, command)
+def is_separator(token):
+    return bool(SEPARATOR.fullmatch(token))
 
 
 def expand(text, root, variables):
@@ -56,7 +45,7 @@ def expand(text, root, variables):
 
 def path_for(word, root, variables):
     value = expand(word, root, variables)
-    require(value and len(value) <= 4096 and not re.search(r"[$`*?\[\]{}\x01]", value))
+    require(value and len(value) <= 4096 and not re.search(rf"[$`*?\[\]{{}}{STAND_INS}]", value))
     path = root / Path(value).expanduser()
     require(path.is_absolute())
     return path
@@ -70,68 +59,109 @@ def assignment(tokens, i, root, variables):
     value = expand(value, root, variables)
     variables.pop(name, None)
     # A prefix assignment on a command does not update the caller's shell.
-    if i + 1 == len(tokens) or tokens[i + 1] in (";", "&&"):
-        if re.fullmatch(r"[\w./+@%-]{1,4096}", value):
-            variables[name] = value
+    if i + 1 == len(tokens):
+        variables[name] = value
     return True
 
 
-# Restrict generated files to literal cat redirections. Bare delimiters are
-# safe only when the body has no shell expansions or line continuations.
-TARGET = r"""(?:"[^"\n]+"|'[^'\n]+'|[^\s;|&<>]+)"""
-HEADER = re.compile(
-    rf"""(?:^|(?<=;))[ \t]*(?:cat[ \t]*(?:(?P<op>[>]{{1,2}})[ \t]*(?P<before>{TARGET})[ \t]*)?"""
-    rf"""|(?P<python>python[\d.]*[ \t]+-)[ \t]*)"""
-    rf"""<<[ \t]*(?P<quote>['"]?)(?P<end>\w+)(?P=quote)"""
-    rf"""(?:[ \t]*(?P<after_op>[>]{{1,2}})[ \t]*(?P<after>{TARGET}))?[ \t]*$"""
-)
+def literal(word, root, variables, texts, read):
+    """The exact text a word expands to, or None when only the shell can tell.
+
+    `texts` holds here-document strings and one-item tuples naming a file, which
+    `read` turns into text.
+    """
+    value = expand(word, root, variables)
+    if "$" in value or "`" in value:
+        return None
+
+    def text(match):
+        item = texts[int(match[1])]
+        return item if isinstance(item, str) else read(path_for(item[0], root, variables)).rstrip("\n")
+
+    value = value.replace(LITERAL_DOLLAR, "$").replace(LITERAL_TICK, "`")
+    try:
+        return re.sub(f"{TEXT}(\\d+){TEXT}", text, value)
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+TARGET = re.compile(r"""(?P<op>>{1,2})[ \t]*(?P<path>"[^"\n]+"|'[^'\n]+'|[^\s;|&<>]+)""")
+OPENING = re.compile(r"""(?<!<)<<(?!<)-?[ \t]*(?P<quote>['"]?)(?P<end>\w+)(?P=quote)""")
+PYTHON_INPUT = re.compile(r"(?:^|\s)(?:\S*/)?python[\d.]*(?:\s+-[a-zA-Z]+)*(?:\s+-(?:\s.*)?)?$")
+SHELL_INPUT = re.compile(r"(?:^|\s)(?:\S*/)?(?:bash|zsh|sh|ssh)\s*(?:\s[^;&|]*)?$")
 
 
 def documents(command):
-    """Replace each supported document with a token at its original position."""
-    require(DOCUMENT not in command and LITERAL_DOLLAR not in command)
+    """Replace each here-document that becomes a program or file with a marker.
+
+    `docs` maps a marker to its target file (None for Python's stdin) and text.
+    Input for any other program is data and is dropped.
+    """
     docs = {}
-    if "<<" not in command:
-        return command, docs
-    lines = iter(command.split("\n"))
+    lines = command.split("\n")
     result = []
-    for line in lines:
-        header = HEADER.search(line) if "<<" in line else None
-        if not header:
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        opening = OPENING.search(line)
+        end = opening and next(
+            (n for n in range(i, len(lines)) if lines[n].strip("\t ") == opening["end"]), None)
+        if not end:
             result.append(line)
             continue
-        target = header["before"] or header["after"]
-        if bool(target) == bool(header["python"]):
-            result.append(line)
-            continue
-        require(not (header["before"] and header["after"]))
-        body = []
-        for part in lines:
-            if part == header["end"]:
-                break
-            body.append(part)
-        else:
-            raise ValueError("unterminated here-document")
+        body, i = lines[i:end], end + 1
+        before, after = line[:opening.start()], line[opening.end():]
+        segment = re.split(r"[;&|(]|\b(?:do|then|else)\b", before)[-1]
+        target = TARGET.search(segment) or TARGET.match(after.lstrip())
         source = "\n".join(body) + "\n"
-        if (header["op"] or header["after_op"]) == ">>" or (
-            not header["quote"] and re.search(r"[$`\\]", source)
-        ):
+        if not opening["quote"] and re.search(r"[$`\\]", source):
             source = None
-        marker = DOCUMENT + str(len(docs))
-        docs[marker] = (target, source)
-        result.append(line[:header.start()] + marker)
+        marker = f" {DOCUMENT}{len(docs)} "
+        head = before[:len(before) - len(segment)]
+        if PYTHON_INPUT.search(TARGET.sub("", segment).rstrip()):
+            docs[marker.strip()] = (None, source)
+            result.append(head + marker + after)
+        elif re.match(r"\s*cat\b", segment) and target:
+            docs[marker.strip()] = (target["path"], None if target["op"] == ">>" else source)
+            result.append(head + marker + TARGET.sub("", after, count=1))
+        elif SHELL_INPUT.search(segment):
+            result += [before + after, *body]
+        else:
+            result.append(before + after)
     return "\n".join(result), docs
 
 
 def tokenize(command):
+    """Return words, here-documents keyed by marker, and text set aside by index."""
+    require(not any(c in command for c in STAND_INS))
+    texts = []
+
+    def keep(text):
+        texts.append(text)
+        return f"{TEXT}{len(texts) - 1}{TEXT}"
+
+    def document(match):
+        if not match[1] and re.search(r"[$`\\]", match[3]):
+            return match[0]
+        return keep(match[3].rstrip("\n"))
+
+    def quoted(match):
+        text = match[0]
+        if text[0] == "#":
+            return ""
+        if text.startswith("$'"):
+            return keep(re.sub(r"\\(.)", lambda m: ANSI.get(m[1], m[0]), match[1], flags=re.S))
+        if text[0] == "'":
+            return text.replace("$", LITERAL_DOLLAR).replace("`", LITERAL_TICK)
+        return text.replace("\\$", LITERAL_DOLLAR).replace("\\`", LITERAL_TICK)
+
+    command = CAT_DOCUMENT.sub(document, command)
+    command = CAT_FILE.sub(lambda m: keep((m[1] or m[2] or m[3],)), command)
     command, docs = documents(command)
-    # shlex removes quotes. Protect dollars the current shell would not expand.
-    command = re.sub(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""",
-                     lambda m: m[0].replace("$", LITERAL_DOLLAR) if m[0][0] == "'"
-                     else m[0].replace("\\$", LITERAL_DOLLAR), command, flags=re.S)
+    command = QUOTED.sub(quoted, command)
     lexer = shlex.shlex(command.replace("\\\n", ""), posix=True, punctuation_chars=";&|()\n>")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
     lexer.commenters = ""
-    tokens = [";" if re.fullmatch(r"[;&|()\n]*\n[;&|()\n]*", token) else token for token in lexer]
-    return tokens, docs
+    return list(lexer), docs, texts

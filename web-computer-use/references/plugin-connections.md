@@ -1,6 +1,6 @@
 # Plugin connections and named profiles
 
-Chrome, Comet, Brave, and Safari are available on this Mac. Prefer the `chrome:control-chrome` plugin for autonomous page work in a verified **Chrome or Brave** connection because separate agent sessions can work in parallel. Its name does not mean it controls only Chrome: both browsers passed live control tests here. Use Computer Use for Comet and Safari; Comet was not exposed or listed in the installed plugin's browser configuration at the last check. Extension installation alone does not prove a working control connection. A request for a browser fixes that browser, but does not itself prohibit Computer Use in it. An explicit request to use only a particular control surface remains binding.
+Use this fallback when the user chooses the Chrome plugin or BrowserSkill cannot complete the task. The plugin can control verified Chrome and Brave connections in the background. Extension installation alone does not prove a working connection. Comet and Safari may require native Computer Use. Ask before launching a browser, activating a profile or taking desktop focus, even when the user named a browser.
 
 Chrome's **Default**, **HOP**, and **Corcos.ca** profiles were separately selectable through supported connection metadata; Brave exposed **Work**. Discover these names afresh, select the matching connection, and keep a separate handle for each. Normal plugin page work needs no desktop window/profile switch. These observed labels are not permanent account mappings or instructions to change the user's preferences.
 
