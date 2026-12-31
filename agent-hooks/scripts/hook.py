@@ -25,6 +25,8 @@ REASONS = {
     "superseded": "The user saw a newer version of this email. Send that version, or show this one and ask again.",
     "recipients": "The user hasn't seen everyone this goes to. Show every To, Cc and Bcc address, or say it's a reply "
                   "to all, and ask again.",
+    "left_out": "This reply leaves out someone the user saw in Cc. Put every Cc address in --cc. Repeating one that's "
+                "already on the thread is fine. The approval still counts, so don't ask again.",
     "attachments": "An attachment is missing, wasn't named to the user, or changed after they approved. "
                    "Name each file and ask again.",
     "sent": "This exact email already went out after this approval. Don't send it twice.",

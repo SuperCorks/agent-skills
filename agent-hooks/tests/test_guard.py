@@ -140,6 +140,41 @@ class Guard(unittest.TestCase):
         self.expect(None, forward, ("assistant", "Forward Bo's email to ann@example.invalid?"), ("user", "Forward it"))
         self.expect("recipients", forward, ("assistant", "Forward Bo's email to Ann?"), ("user", "Forward it"))
 
+    def test_try_again_keeps_the_approval_it_follows(self):
+        refused = [("assistant", SHOWN), ("user", "Send it"), ("assistant", "The guard refused it. Nothing was sent.")]
+        self.expect(None, REPLY, *refused, ("user", "Try again"))
+        self.expect(None, REPLY, *refused, ("user", "Try again"), ("assistant", "It failed again."), ("user", "retry"))
+        self.expect(None, REPLY, *refused, ("ran", REPLY, False), ("user", "Try again"), hosts=("codex", "claude"))
+        # Never approved, already sent, or no longer the approved email.
+        self.expect("confirmation", REPLY, ("assistant", SHOWN), ("user", "Try again"))
+        self.expect("confirmation", REPLY, ("user", "Try again"), ("assistant", SHOWN), ("user", "Try again"))
+        self.expect("confirmation", REPLY, *refused, ("user", "Ask Bo first"), ("assistant", "Asked."), ("user", "Try again"))
+        self.expect("sent", REPLY, *refused, ("ran", REPLY, True), ("user", "Try again"), hosts=("codex", "claude"))
+        newer = ("assistant", SHOWN.replace("Sunday", "Monday"))
+        self.expect("changed", REPLY.replace("Sunday", "Monday"), *refused, newer, ("user", "Try again"))
+        self.expect("superseded", REPLY, *refused, newer, ("user", "Try again"))
+        self.expect(None, REPLY, *refused, ("assistant", "Same text as before:\n\n" + SHOWN), ("user", "Try again"))
+
+    def test_a_reply_to_all_keeps_everyone_shown_in_cc(self):
+        def shown(cc):
+            return "assistant", "**Reply to all**\n\n**To:** ann@example.invalid\n" + cc + "\n\n" + SHOWN
+
+        listed = shown("**Cc:** bo@example.invalid, Cy <cy@example.invalid>, Di@example.invalid")
+        few, everyone = REPLY + " --cc di@example.invalid", REPLY + " --cc di@example.invalid,bo@example.invalid,cy@example.invalid"
+        self.expect("left_out", few, listed, ("user", "Send it"))
+        self.expect("left_out", few, listed, ("user", "Send it"), ("assistant", "Refused."), ("user", "Try again"))
+        self.expect("left_out", few, shown("Cc:\n- bo@example.invalid\n- di@example.invalid"), ("user", "Send it"))
+        self.expect("left_out", few, shown("| Cc | bo@example.invalid, di@example.invalid |"), ("user", "Send it"))
+        self.expect(None, everyone, listed, ("user", "Send it"))
+        self.expect(None, REPLY + " --cc bo@example.invalid,cy@example.invalid --bcc di@example.invalid", listed, ("user", "Send it"))
+        # Nothing to compare, or the user changed the list.
+        self.expect(None, REPLY, listed, ("user", "Send it"))
+        self.expect(None, few, ("assistant", "Adding di@example.invalid. " + SHOWN), ("user", "Send it"))
+        self.expect(None, few, shown("Cc: Bo, Cy, di@example.invalid"), ("user", "Send it"))
+        self.expect(None, few, listed, ("user", "Send it, but drop Bo and Cy"))
+        other = ("assistant", "Draft 2\nCc: ed@example.invalid\n\n> Hi Ed,\n>\n> The invoice is attached.\n\nSend both?")
+        self.expect(None, everyone, listed, other, ("user", "Send both"))
+
     def test_attachments_are_named_and_unchanged(self):
         path = self.root / "report.pdf"
         path.write_text("v1")

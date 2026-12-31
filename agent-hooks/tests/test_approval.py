@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from agent_hooks.approval import approves, withdraws
+from agent_hooks.approval import approves, retries, withdraws
 
 SEND = (
     "Send it", "send it.", "Send it now", "send it!", "Send", "send now", "Send 1", "send #2", "Send D5", "send both",
@@ -53,6 +53,18 @@ class Approval(unittest.TestCase):
         self.assertFalse(approves("Yes, but change the date", "Should I send it?"))
         self.assertTrue(approves("Should I send this reply to Ann?\nYes"))
         self.assertFalse(approves("Should I share this file with Ann?\nYes"))
+
+    def test_asking_for_another_try(self):
+        for text in ("Try again", "try again.", "Retry", "re-try", "Please try again", "Ok, try again now", "Can you try again?",
+                     "Try once more", "try sending it again", "Try to send it again please", "Give it another try", "again"):
+            with self.subTest(text=text):
+                self.assertTrue(retries(text))
+                self.assertFalse(approves(text))
+        for text in ("", "ok", "Try again with a shorter intro", "Try again, make it shorter", "Try again. Wait, no", "Try?",
+                     "Did you try again?", "Don't try again", "Try the staging link", "No, try again", "Actually, try again",
+                     "Try another subject", "Ann said \"try again\"", "Try again tomorrow", "Try again after I review it"):
+            with self.subTest(text=text):
+                self.assertFalse(retries(text))
 
     def test_withdrawals(self):
         for text in ("wait", "Stop!", "Hold off", "don't send it", "Actually, one more change", "never mind"):
