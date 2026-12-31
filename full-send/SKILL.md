@@ -72,11 +72,18 @@ Proof is evidence you observed yourself in this session: command output, a repro
 
 If you cannot find a way to prove a change, you do not have full confidence. Ask the user.
 
+### Untested parts
+
+Naming a gap in the report is not permission to ship it. List each part of this change that you simulated, did not run, or ran only on another device than the user's. A boundary counts when the change alters what crosses it or relies on an answer you have not seen from the real system; an unchanged service behind a mock does not. Try to test each part for real now. For what remains:
+
+- **Ask before merging** when it touches money, sign-in, or data that could be lost or overwritten, or when it is the main change on the device the user uses. Say what nobody has seen work, what happens if it fails, and how to test it.
+- **Otherwise** create a follow-up task that names the missing test, link it in the report, and continue, unless another rule here says to ask.
+
 ## Merge gate
 
 Full confidence means all of these are true on the latest commit:
 
-- Your proof covers every change in the diff.
+- Your proof covers every change in the diff, and each [untested part](#untested-parts) is now tested, accepted by the user, or filed as a follow-up task.
 - The PR shows the evidence for the final diff (see [Reviewable PR](references/evidence.md)), or says why it cannot.
 - Step 3's review rule holds for the final diff: if later commits (CI fixes, conflict resolution) mean the diff is no longer exempt, run `pre-pr-review` now. If you ran it, it left no Act on finding open. If a later fix changed behavior beyond what a finding asked for, run one more pass on that fix first.
 - Every ask in the ledger is built, or the user has answered its question.
