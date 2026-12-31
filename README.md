@@ -93,6 +93,7 @@ The [Skillland validator](https://github.com/skillland-io/skill-validator) runs 
 | [kernel-catchup](kernel-catchup) | Reconcile a client's sources and Inbox, review task states, track grouping and parallel work, then apply only approved changes from one numbered proposal |
 | [kernel-time-drafts](kernel-time-drafts) | Reconstruct past work into Kernel bulk time drafts, or consolidate fragmented draft entries into reviewable blocks while preserving reviewed dates |
 | [linear](linear) | Read and manage Linear issues and projects, discover workflow metadata, and draft or explicitly post comments with multi-account support |
+| [log-bug](log-bug) | Automatically capture reported bugs from conversations and shared messages in a private local log, then find them by project, text or ID |
 | [lovable-workflow](lovable-workflow) | Safely modify, validate, synchronize, and release Lovable-managed projects |
 | [marketing-psychology](marketing-psychology) | Apply buyer psychology and mental models to marketing, and check whether a persuasion tactic is honest (vendored from Corey Haines; see its UPSTREAM.md) |
 | [meta-ads](meta-ads) | Audit and fix Meta Pixel and Conversions API events, event blocking on health datasets, Lead Ads, optimization and campaign setup, and reporting (client notes stay in a git-ignored local file) |
