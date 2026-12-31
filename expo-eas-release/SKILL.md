@@ -44,7 +44,8 @@ Whether a change reaches existing installs over the air depends on the runtime v
 Development clients hide failures. For native configuration, plugins, deep links, widgets, Live Activities, and notifications:
 
 - build a release-configuration binary (a `preview` or `production` profile, or a local release build) before merging, and check it launches;
-- open every link a widget, notification, or Live Activity opens, and confirm each lands on a real screen.
+- open every link a widget, notification, or Live Activity opens, and confirm each lands on a real screen;
+- look at the changed screen or control on the kind of device the user has. If you cannot, ask before publishing. Mentioning it in the release message is not enough.
 
 ## 3. Check what a new package adds to the binary
 
