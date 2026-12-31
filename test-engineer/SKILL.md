@@ -34,6 +34,16 @@ For changes a user or the client's staff will see or rely on, including data imp
 
 Scale coverage to the changed behavior and known failure patterns. A narrow change needs its affected story and material variants; an extensive audit needs a coverage matrix across the requested surfaces. Documentation-only work does not need a browser journey.
 
+## Database permissions
+
+For a new or changed database operation, reuse the project's isolated database tests even if grants are unchanged. Run the changed command as the role the app uses for that path (such as web or worker) and verify the returned or persisted result. Exercise relevant branches such as both insert and conflict update for an upsert. A run as the database owner leaves runtime access unverified. If no safe fixture is available, report which operation and role remain untested.
+
+## Review findings
+
+When a review selects a first regression, start with that case alone. Before running it, state what the requirement guarantees and what other outcomes it allows. Use the smallest realistic trigger and one meaningful observation at a public boundary. Reuse an existing test when it proves the case. Run it separately and verify the failure reason and the repaired result when practical.
+
+If an existing assertion or observed result contradicts the requirement, flag the discrepancy and its evidence. Leave unspecified behavior open. Never rewrite the expectation just to make the test pass. Prove other blockers separately, then complete the wider journey and regression coverage.
+
 ## Workflow
 
 1. Establish the baseline:
