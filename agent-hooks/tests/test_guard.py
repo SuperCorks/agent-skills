@@ -167,8 +167,12 @@ class Guard(unittest.TestCase):
         self.expect("left_out", few, shown("| Cc | bo@example.invalid, di@example.invalid |"), ("user", "Send it"))
         self.expect(None, everyone, listed, ("user", "Send it"))
         self.expect(None, REPLY + " --cc bo@example.invalid,cy@example.invalid --bcc di@example.invalid", listed, ("user", "Send it"))
+        # gws can lose the original list, so leaving --cc out isn't safe either.
+        self.expect("left_out", REPLY, listed, ("user", "Send it"))
         # Nothing to compare, or the user changed the list.
-        self.expect(None, REPLY, listed, ("user", "Send it"))
+        self.expect(None, REPLY, shown("Cc: Bo and Cy"), ("user", "Send it"))
+        self.expect(None, REPLY, shown("**Cc:** (none)"), ("user", "Send it"))
+        self.expect(None, REPLY, listed, ("user", "Send it without Bo"))
         self.expect(None, few, ("assistant", "Adding di@example.invalid. " + SHOWN), ("user", "Send it"))
         self.expect(None, few, shown("Cc: Bo, Cy, di@example.invalid"), ("user", "Send it"))
         self.expect(None, few, listed, ("user", "Send it, but drop Bo and Cy"))
@@ -230,6 +234,13 @@ class Guard(unittest.TestCase):
         self.assertIsNone(self.decide("codex", "", rows=rows, tool=(name, args)))
         self.assertEqual(self.decide("codex", "", rows=rows, tool=(name, args | {"hidden": 1})), "unreadable")
         self.assertEqual(self.decide("codex", "", rows=rows, tool=("mcp__gmail__send_draft", {"id": "d"})), "unreadable")
+
+    def test_another_mail_tool_keeps_the_original_cc(self):
+        said = "**Reply to all**\nCc: bo@example.invalid, cy@example.invalid\n\n" + SHOWN
+        rows = self.rows("codex", [("assistant", said), ("user", "Send it")])
+        tool, args = "mcp__gmail__reply_all_email", {"message_id": "m1", "body": BODY}
+        self.assertIsNone(self.decide("codex", "", rows=rows, tool=(tool, args)))
+        self.assertEqual(self.decide("codex", "", rows=rows, tool=(tool, args | {"cc": "bo@example.invalid"})), "left_out")
 
     def test_claude_messages_typed_while_the_agent_works(self):
         stamp = (START + timedelta(minutes=9)).isoformat()

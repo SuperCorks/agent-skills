@@ -29,6 +29,7 @@ class Email:
     html: bool = False
     files: tuple = ()
     thread: str = ""
+    gws: bool = False
 
 
 def addresses(value):
@@ -258,7 +259,7 @@ def gws_send(rest, resolve, root):
     except ValueError:
         return OPAQUE
     return Email(rest[helper][1:], to, cc, bcc, found.get("--subject", ""), found.get("--body", ""), html,
-                 tuple(str(root / Path(f).expanduser()) for f in files), found.get("--message-id", ""))
+                 tuple(str(root / Path(f).expanduser()) for f in files), found.get("--message-id", ""), gws=True)
 
 
 def inspect_segment(tokens, root, variables, docs, texts, scan):

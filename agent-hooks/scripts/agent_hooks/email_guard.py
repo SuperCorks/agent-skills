@@ -116,10 +116,11 @@ def verify(email, items, queue):
     if email.action == "reply-all":
         block_unless(re.search(r"repl\w*[ -]+(?:to[ -]+)?(?:all|everyone)", everything), "recipients")
         # gws can miss the original Cc list, so people the user saw there must be in the command.
+        # Another mail tool only needs them when it's given a list of its own.
         texts = [i.text for i in before + said]
         listed = next(((n, people) for n in reversed(range(len(texts)))
                        if body in shown[n][1] and (people := cc_lists(texts[n]))), None)
-        if email.cc and listed:
+        if (email.cc or email.gws) and listed:
             n, people = listed
             edited = any(role == "user" and LEAVES_OUT.search(text) for role, text in shown[n + 1:])
             block_unless(edited or any(p <= {*email.to, *email.cc, *email.bcc} for p in people), "left_out")
