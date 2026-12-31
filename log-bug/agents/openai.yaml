@@ -1,0 +1,7 @@
+interface:
+  display_name: "Log Bug"
+  short_description: "Save a bug from this chat or a linked message"
+  default_prompt: "Use $log-bug to save the bug we just discussed to my private local log."
+
+policy:
+  allow_implicit_invocation: true
