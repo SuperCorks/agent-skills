@@ -16,11 +16,19 @@ node /Users/simon/.agents/skills/google-workspace/scripts/gws-account.mjs run --
 
 ### Send a message
 
+Send only after the user has seen the final text and said to send it. Write the text in the command so the email guard can check it.
+
 ```bash
-# Build a base64url-encoded RFC 822 message
-RAW=$(printf 'To: a@b.com\r\nSubject: hi\r\n\r\nbody' | base64 | tr -d '=' | tr '/+' '_-' | tr -d '\n')
+# Reply to everyone in a thread. Use +reply for the sender only, or +send for a new email.
 node /Users/simon/.agents/skills/google-workspace/scripts/gws-account.mjs run --account sim -- \
-  gmail users messages send --params '{"userId":"me"}' --json "{\"raw\":\"$RAW\"}"
+  gmail +reply-all --message-id <MESSAGE_ID> --body "$(cat <<'EOF'
+Hi Ann,
+
+Here is the link.
+EOF
+)"
 ```
+
+Add `--draft` to save it as a draft instead. The guard refuses a raw `messages send` call, a saved draft's ID or a script, because they hide the text.
 
 ⚠️ Sending mail on behalf of the user requires explicit user permission per request.
