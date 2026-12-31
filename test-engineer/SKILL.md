@@ -44,6 +44,8 @@ When a review selects a first regression, start with that case alone. Before run
 
 If an existing assertion or observed result contradicts the requirement, flag the discrepancy and its evidence. Leave unspecified behavior open. Never rewrite the expectation just to make the test pass. Prove other blockers separately, then complete the wider journey and regression coverage.
 
+A finding names one case; the same code often has more. Before you fix it, list the related cases from the code, not from memory: other fields the same write touches, other sources or input shapes that reach the same logic, and other screens, commands or messages built from the same result. Try the finding's trigger on each. Fix the ones that fail in the same change, with one test that loops over the list when it can. Name any you leave out, and why. Leave code that does not share the trigger alone. When nothing else shares it, say so in a line and move on.
+
 ## Workflow
 
 1. Establish the baseline:
