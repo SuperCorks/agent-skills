@@ -1,95 +1,97 @@
-"""Bind a visible review to a single supported email operation."""
-from dataclasses import dataclass
-from hashlib import sha256
+"""Check that the user saw this email and then said to send it."""
+import html
 from pathlib import Path
 import re
 import unicodedata
 
-from .hosts import require
+from .approval import approves, withdraws
+from .detect import OPAQUE, finished
+from .hosts import Ran, Said
 
 
-def visible(text, multiline=False):
-    require(isinstance(text, str) and text.strip())
-    require(all((multiline and c == "\n") or not unicodedata.category(c).startswith("C")
-                for c in text))
-    require(chr(96) * 3 not in text)
-    return text
+class Block(Exception):
+    """Internal reason identifier. Never carry command, transcript or exception text."""
 
 
-def addresses(value):
-    if value == "":
-        return ()
-    items = tuple(item.strip(" ") for item in value.split(","))
-    for address in items:
-        require(re.fullmatch(r"[a-zA-Z0-9._+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+", address))
-    return items
+def block_unless(condition, reason):
+    if not condition:
+        raise Block(reason)
 
 
-def attachment(filename):
-    path = Path(visible(filename))
-    require(path.is_absolute() and path.is_file() and not path.is_symlink())
-    require(path.stat().st_size <= 25 * 1024**2)
-    with path.open("rb") as stream:
-        digest = sha256()
-        while chunk := stream.read(65536):
-            digest.update(chunk)
-    return f"{filename} (SHA-256 {digest.hexdigest()})"
+SAME = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
 
 
-@dataclass(frozen=True)
-class Email:
-    route: str
-    sender: str
-    to: tuple
-    cc: tuple
-    bcc: tuple
-    subject: str
-    body: str
-    files: tuple
-
-    def review(self):
-        fence = chr(96) * 3
-        files = "\n".join(self.files) or "(none)"
-        return (
-            f"Final email for review (new message, no draft link)\n{fence}text\nVia: {self.route}\nFrom: {self.sender}\n"
-            f"To: {', '.join(self.to)}\nCc: {', '.join(self.cc) or '(none)'}\n"
-            f"Bcc: {', '.join(self.bcc) or '(none)'}\nAttachments: {files}\n"
-            f"Subject: {self.subject}\n\n{self.body}\n{fence}"
-        )
-
-    def evidence(self, text):
-        groups = (self.to, self.cc, self.bcc)
-        recipients = ", ".join(self.to + self.cc + self.bcc)
-        # Only closed-vocabulary fragments and locally generated labels leave the machine.
-        match = re.fullmatch(
-            r"(?i:(yes, |please )?(send this (?:exact |final )?email to ))"
-            + re.escape(recipients) + r"([.!]?)", text)
-        require(match)
-        labels = [[f"{role}{i+1}" for i in range(len(group))]
-                  for role, group in zip(("TO", "CC", "BCC"), groups)]
-        human = (match[1] or "") + match[2] + ", ".join(sum(labels, [])) + match[3]
-        return {
-            "operation": {"action": "send email now", "channel": "Gmail",
-                          "to": labels[0], "cc": labels[1], "bcc": labels[2],
-                          "attachments": len(self.files), "exact_match_to_review": True},
-            "messages": [
-                {"role": "assistant", "text": "Final email for review (new message, no draft link)",
-                 "shown": "sender, recipients, subject, full body and attachments of this operation"},
-                {"role": "user", "text": human},
-            ],
-        }
+def normal(text):
+    """Compare wording, not Markdown, quote marks, line wrapping or curly quotes."""
+    text = unicodedata.normalize("NFKC", text).translate(SAME)
+    text = re.sub(r"(?m)^[ \t]*(?:>[ \t]?)+", "", text)
+    text = re.sub(r"[*_`#\\]", "", text)
+    return " ".join("".join(c for c in text if c.isspace() or not unicodedata.category(c).startswith("C")).split())
 
 
-def email(route, args):
-    require(set(args) <= {"from_address", "to", "cc", "bcc", "subject", "payload", "attachment_files"})
-    sender, = addresses(args["from_address"])
-    to = addresses(args["to"])
-    require(to)
-    payload = args["payload"]
-    require(set(payload) == {"mime_type", "body"} and payload["mime_type"] == "text/plain")
-    require(set(payload["body"]) == {"content"})
-    files = args.get("attachment_files", [])
-    require(isinstance(files, list) and len(files) <= 20)
-    return Email(route, sender, to, addresses(args.get("cc", "")), addresses(args.get("bcc", "")),
-                 visible(args["subject"]), visible(payload["body"]["content"], multiline=True),
-                 tuple(attachment(f) for f in files))
+def from_html(body):
+    body = re.sub(r"(?i)<(?:br|/p|/div|/li|/h\d)\b[^>]*>", "\n", body)
+    return html.unescape(re.sub(r"<[^>]+>", "", body))
+
+
+def links(body):
+    return [html.unescape(link) for link in re.findall(r"""(?i)\bhref\s*=\s*["']([^"']+)""", body)]
+
+
+def revises(text, body):
+    """Whether `text` shows another version of this email rather than a mention of it."""
+    def runs(value):
+        words = value.split()
+        return {tuple(words[i:i + 3]) for i in range(max(1, len(words) - 2))}
+
+    text, body = text.lower(), body.lower()
+    shared = len(runs(body) & runs(text)) / len(runs(body))
+    words = body.split()
+    whole = " ".join(words[:2]) in text and words[-1] in text.split()
+    return shared >= 0.5 or whole and shared >= 0.25
+
+
+def verify(email, items, queue):
+    """Raise Block unless the latest human message approves this exact email."""
+    block_unless(email != OPAQUE and (email.body.strip() or email.action == "forward"), "unreadable")
+    block_unless(not any(withdraws(text) for text, _ in queue), "withdrawn")
+
+    # The latest thing the user said decides. A question card holds several answers.
+    last = next((i for i in reversed(range(len(items)))
+                 if isinstance(items[i], list) or isinstance(items[i], Said) and items[i].role == "user"), None)
+    block_unless(last is not None, "context")
+    said = items[last] if isinstance(items[last], list) else [items[last]]
+    before = [i for i in items[:last] if isinstance(i, Said)]
+    offer = next((i.text for i in reversed(before) if i.role == "assistant"), "")
+    block_unless(any(approves(s.text, s.question or offer) for s in said), "confirmation")
+    approved_at = said[0].time
+
+    # What the user could have seen, including text they wrote themselves.
+    shown = [(i.role, normal(i.text)) for i in before + said]
+    body = normal(from_html(email.body) if email.html else email.body)
+    if body:
+        match = next((i for i in reversed(range(len(shown))) if body in shown[i][1]), None)
+        block_unless(match is not None, "changed")
+        block_unless(not any(role == "assistant" and revises(text, body)
+                             for role, text in shown[match + 1:]), "superseded")
+        first = next(i for i, (_, text) in enumerate(shown) if body in text or revises(text, body))
+    else:
+        first = max((i for i, (role, _) in enumerate(shown) if role == "assistant"), default=0)
+    # Details count from the first version of this email on, not from the whole session.
+    everything = "\n".join(text for _, text in shown[first:]).lower()
+    block_unless(all(normal(link).lower() in everything for link in links(email.body) if email.html), "changed")
+    if email.action == "send":
+        subject = normal(re.sub(r"(?i)^(?:re|fwd?):\s*", "", email.subject)).lower()
+        block_unless(subject and subject in everything, "changed")
+
+    block_unless(all(normal(a) in everything for a in email.to + email.cc + email.bcc), "recipients")
+    block_unless(email.action not in ("send", "forward") or email.to, "recipients")
+    if email.action == "reply-all":
+        block_unless(re.search(r"repl\w*[ -]+(?:to[ -]+)?(?:all|everyone)", everything), "recipients")
+    for name in email.files:
+        path = Path(name)
+        block_unless(path.is_file() and normal(path.name).lower() in everything
+                     and path.stat().st_mtime <= approved_at, "attachments")
+
+    for item in items[last + 1:]:
+        block_unless(not (isinstance(item, Ran) and email in finished(item.call)), "sent")

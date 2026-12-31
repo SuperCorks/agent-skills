@@ -9,6 +9,7 @@ Add a web address to a task as a link attachment with a descriptive `label`, not
 description. This matters most for the results of work done after the task started, such as a page
 you created, a document you wrote, a deployed preview, or the source of a finding.
 For HTML reports, follow the [publishing guidance](publishing.md) before uploading the file or a new version so the title and description are available in link previews.
+For videos, send the `title` and `description` described there with every upload, whether or not a link is planned.
 List the task's attachments and links first. Revise a file you already attached by uploading a new
 version, never a second attachment, and skip a link the task already has. Never attach credentials,
 secrets, `.env` files, or raw private data the user did not ask to keep. Pull requests use
