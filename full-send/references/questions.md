@@ -16,6 +16,7 @@ Ask together, once, before the step that would ship the decision (merging; the p
 - You would leave out part of what was asked (an ask in the ledger you will not build).
 - You would accept a review finding that changes behavior the user specified, or a convention users can see. A finding you reject is dismissed with its reason as usual.
 - The work hits a "confirm before building" case from the context sweep.
+- An [untested part](../SKILL.md#untested-parts) touches money, sign-in, or data that could be lost, or is the main change on the user's device.
 - A step outside the grant is a prerequisite for the change to work once shipped, such as a new production environment variable it reads at startup. Ask before the first action that would need it: merging, or pushing to a branch that deploys. When you will not take that action yourself (under `full-stop`, or a Lovable push that does not deploy), list it in the report as required instead of asking.
 
 List in the final report, as proposals and not as a question: steps outside the grant that the shipped change does not need, such as creating an alert or publishing a tag container, saying which ones you have the access to do. List steps you cannot do yourself as remaining actions for the user. Never end a run with a question in plain text when a question tool exists.
