@@ -32,7 +32,7 @@ These don't count: "looks good", an edit request, "send the Google Docs", "full 
 | Version | The user saw a newer version after this one. |
 | Subject | A new email's subject wasn't shown. |
 | Recipients | An address wasn't shown with this email, or a reply to all wasn't described as one. |
-| Cc | A reply to all has a `--cc` list that leaves out someone shown in Cc. Asking to drop someone turns this check off. |
+| Cc | A `gws` reply to all doesn't have everyone shown in Cc in `--cc`, or another mail tool gets a Cc list that leaves someone out. Asking to drop someone turns this check off. |
 | Attachments | A file is missing, wasn't named, or changed after the approval. |
 | Repeats | The same email already went out after this approval. A failed attempt can be retried. |
 | Readability | The final text isn't in the command: a saved draft's ID, a raw API call, a script, or a variable the guard can't resolve. |
@@ -58,7 +58,7 @@ Everything runs locally. The guard makes no network requests, writes no files an
 
 This prevents mistakes. It isn't a security boundary.
 
-- It can't tell who a reply to all without `--cc` really reaches. Read the sent message back and compare the recipients.
+- It can't tell who a reply to all really reaches if the Cc addresses weren't shown. Show them, then read the sent message back and compare.
 - It can't tell which account a command uses, or which thread a message ID belongs to. Check both before sending.
 - It misses sends it can't see: browser clicks, hosted tools, installed packages, code that builds its commands while running, other languages, and an app that sends email as part of its own work.
 - Sharing a Google Drive file can make Google email the recipient. That isn't treated as an email.
