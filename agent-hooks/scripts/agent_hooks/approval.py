@@ -28,6 +28,10 @@ WITHDRAWN = re.compile(
 SHORT_YES = re.compile(
     r"^(?:yes|yep|yeah|yup|y|ok|okay|sure|go|go ahead|do it|approved?|confirmed?)"
     r"(?:[\s,]+(?:please|go|go ahead|do it|do that|thanks|approved?|confirmed?|now))*$", re.I)
+# The whole message has to ask for another try. "Try again with a shorter intro" is an edit.
+RETRY = re.compile(
+    r"^(?:(?:re-?try|try)(?: (?:it|that|this|sending(?: (?:it|that|this|the e-?mail))?|to send (?:it|that|this|the e-?mail)))?"
+    r"(?: (?:again|once more|one more time|now))*|(?:give it )?(?:another|one more) (?:try|shot|go)|again)(?: please)?$", re.I)
 OFFER = re.compile(r"\b(?:send|sending)\b[^.?!\n]*\?", re.I)
 
 
@@ -49,16 +53,29 @@ def withdraws(text):
     return any(WITHDRAWN.match(clause) for clause, _ in clauses(text))
 
 
+def bare(clause):
+    """The clause without its lead-ins, and whether it asks the agent to do something."""
+    rest = clause
+    while (shorter := LEAD_IN.sub("", rest)) != rest:
+        rest = shorter
+    return rest, bool(re.match(r"(?:please )?(?:can|could) you\b", clause, re.I))
+
+
+def retries(text):
+    """True when the message only asks to try the last thing again."""
+    parts = [(*bare(clause), question) for clause, question in clauses(text)]
+    parts = [part for part in parts if part[0]]
+    return bool(parts) and all(RETRY.match(rest) and rest.lower() != "try" and (request or not question)
+                               for rest, request, question in parts)
+
+
 def approves(text, offer=""):
     """True for an instruction to send. `offer` is what the user was replying to."""
     parts = list(clauses(text))
     if any(WITHDRAWN.match(clause) for clause, _ in parts):
         return False
     for clause, question in parts:
-        request = re.match(r"(?:please )?(?:can|could) you\b", clause, re.I)
-        rest = clause
-        while (shorter := LEAD_IN.sub("", rest)) != rest:
-            rest = shorter
+        rest, request = bare(clause)
         if SEND.match(rest) and not DEFERRED.search(clause) and (request or not question):
             return True
     # "Yes" only counts as the answer to a question about sending.

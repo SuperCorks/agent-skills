@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import unicodedata
 
-from .approval import approves, withdraws
+from .approval import approves, retries, withdraws
 from .detect import OPAQUE, finished
 from .hosts import Ran, Said
 
@@ -51,15 +51,40 @@ def revises(text, body):
     return shared >= 0.5 or whole and shared >= 0.25
 
 
+ADDRESS = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+")
+CC = re.compile(r"(?i)^[\s>*_|-]*cc\b[\s*_|]*(?::|\|)")
+BULLET = re.compile(r"^[\s>]*[-*\u2022]\s")
+LEAVES_OUT = re.compile(r"(?i)\b(?:drop|remove|without|except|skip|exclude|leave|take|only)\b")
+
+
+def cc_lists(text):
+    """The addresses on each Cc line, including bullets written below it."""
+    found, current = [], None
+    for line in text.splitlines():
+        if CC.match(line):
+            current = set()
+            found.append(current)
+        elif not BULLET.match(line):
+            current = None
+        if current is not None:
+            current.update(a.lower() for a in ADDRESS.findall(line))
+    return [people for people in found if people]
+
+
 def verify(email, items, queue):
     """Raise Block unless the latest human message approves this exact email."""
     block_unless(email != OPAQUE and (email.body.strip() or email.action == "forward"), "unreadable")
     block_unless(not any(withdraws(text) for text, _ in queue), "withdrawn")
 
     # The latest thing the user said decides. A question card holds several answers.
-    last = next((i for i in reversed(range(len(items)))
-                 if isinstance(items[i], list) or isinstance(items[i], Said) and items[i].role == "user"), None)
-    block_unless(last is not None, "context")
+    human = [i for i, item in enumerate(items)
+             if isinstance(item, list) or isinstance(item, Said) and item.role == "user"]
+    block_unless(human, "context")
+    latest = human[-1]
+    # "Try again" keeps the approval it follows.
+    while len(human) > 1 and isinstance(items[human[-1]], Said) and retries(items[human[-1]].text):
+        human.pop()
+    last = human[-1]
     said = items[last] if isinstance(items[last], list) else [items[last]]
     before = [i for i in items[:last] if isinstance(i, Said)]
     offer = next((i.text for i in reversed(before) if i.role == "assistant"), "")
@@ -74,6 +99,8 @@ def verify(email, items, queue):
         block_unless(match is not None, "changed")
         block_unless(not any(role == "assistant" and revises(text, body)
                              for role, text in shown[match + 1:]), "superseded")
+        since = [normal(i.text) for i in items[last + 1:latest] if isinstance(i, Said) and i.role == "assistant"]
+        block_unless(not any(body not in text and revises(text, body) for text in since), "superseded")
         first = next(i for i, (_, text) in enumerate(shown) if body in text or revises(text, body))
     else:
         first = max((i for i, (role, _) in enumerate(shown) if role == "assistant"), default=0)
@@ -88,6 +115,14 @@ def verify(email, items, queue):
     block_unless(email.action not in ("send", "forward") or email.to, "recipients")
     if email.action == "reply-all":
         block_unless(re.search(r"repl\w*[ -]+(?:to[ -]+)?(?:all|everyone)", everything), "recipients")
+        # gws can miss the original Cc list, so people the user saw there must be in the command.
+        texts = [i.text for i in before + said]
+        listed = next(((n, people) for n in reversed(range(len(texts)))
+                       if body in shown[n][1] and (people := cc_lists(texts[n]))), None)
+        if email.cc and listed:
+            n, people = listed
+            edited = any(role == "user" and LEAVES_OUT.search(text) for role, text in shown[n + 1:])
+            block_unless(edited or any(p <= {*email.to, *email.cc, *email.bcc} for p in people), "left_out")
     for name in email.files:
         path = Path(name)
         block_unless(path.is_file() and normal(path.name).lower() in everything

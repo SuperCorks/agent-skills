@@ -14,13 +14,13 @@ gswitch run demo -- gws gmail +reply-all --message-id <id> --body 'Hi Ann,
 Here is the link.'
 ```
 
-Use `+reply` or `+reply-all` to answer in a thread, `+send` for a new email and `+forward` to forward one. For long text or text with quotes, use `--body "$(cat <<'EOF' … EOF)"` or `--body "$(cat body.txt)"`. A mail tool that takes the recipients, subject and full text also works.
+Use `+reply` or `+reply-all` to answer in a thread, `+send` for a new email and `+forward` to forward one. On a reply to all, put everyone in Cc in `--cc`, even people already on the thread. `gws` 0.22.5 misses the original Cc list when the other mail program writes `CC`, as Outlook does. Repeated addresses are removed. For long text or text with quotes, use `--body "$(cat <<'EOF' … EOF)"` or `--body "$(cat body.txt)"`. A mail tool that takes the recipients, subject and full text also works.
 
 After a denial, follow its message. If the user already said to send it and only the command was wrong, fix the command. That approval still counts, so don't ask again.
 
 ## What counts as approval
 
-The user's latest message has to say to send it, in ordinary words: "send it", "send 1", "send both", "yes, send the email now", "I approve you sending it". "Yes" or "go ahead" counts when the agent had just asked whether to send. Answers on a question card and messages typed while the agent works count too.
+The user's latest message has to say to send it, in ordinary words: "send it", "send 1", "send both", "yes, send the email now", "I approve you sending it". "Yes" or "go ahead" counts when the agent had just asked whether to send. Answers on a question card and messages typed while the agent works count too. "Try again" keeps the approval right before it, if that email never went out.
 
 These don't count: "looks good", an edit request, "send the Google Docs", "full send", a question, quoted text, or anything written by an agent or a tool. "Wait", "stop", "actually" or "don't send it" cancels an approval, even while the message is still queued.
 
@@ -32,6 +32,7 @@ These don't count: "looks good", an edit request, "send the Google Docs", "full 
 | Version | The user saw a newer version after this one. |
 | Subject | A new email's subject wasn't shown. |
 | Recipients | An address wasn't shown with this email, or a reply to all wasn't described as one. |
+| Cc | A reply to all has a `--cc` list that leaves out someone shown in Cc. Asking to drop someone turns this check off. |
 | Attachments | A file is missing, wasn't named, or changed after the approval. |
 | Repeats | The same email already went out after this approval. A failed attempt can be retried. |
 | Readability | The final text isn't in the command: a saved draft's ID, a raw API call, a script, or a variable the guard can't resolve. |
@@ -57,6 +58,7 @@ Everything runs locally. The guard makes no network requests, writes no files an
 
 This prevents mistakes. It isn't a security boundary.
 
+- It can't tell who a reply to all without `--cc` really reaches. Read the sent message back and compare the recipients.
 - It can't tell which account a command uses, or which thread a message ID belongs to. Check both before sending.
 - It misses sends it can't see: browser clicks, hosted tools, installed packages, code that builds its commands while running, other languages, and an app that sends email as part of its own work.
 - Sharing a Google Drive file can make Google email the recipient. That isn't treated as an email.
